@@ -21,7 +21,8 @@ App tự báo khi có bản mới. Đầu xe đã root thì cài thẳng, không
   đường khi đi lệch, xoay theo hướng xe, giọng đọc nếu máy có bộ đọc tiếng Việt
 - **Google Maps**: chuyển điểm đến sang app Google Maps đã cài trên xe bằng một nút bấm
 - **Nhạc**: phát từ điện thoại; phát, dừng, chuyển bài, dùng được phím trên vô lăng; hiện tên bài nếu firmware của xe hỗ trợ
-- **EQ**: chỉnh từng băng tần, mẫu có sẵn (Bolero, Pop, Rock, EDM...), bass, âm vòm
+- **EQ**: chỉnh nhạc phát từ điện thoại theo từng băng tần, mẫu có sẵn (Bolero, Pop, Rock, EDM...), bass, âm vòm;
+  trang EQ báo rõ nhạc có đang đi qua EQ hay không
 - **Điện thoại**: hiện người gọi, nghe, từ chối, quay số. Âm thanh cuộc gọi được trả về điện thoại để dùng **mic của điện thoại**
 - **Ban ngày sáng, ban đêm tối**: tự chuyển lúc 18 giờ và 6 giờ, và khi xe vào hầm (nhờ cảm biến ánh sáng nếu đầu xe có,
   hoặc khi đang chạy thì mất GPS); có nút chọn tay ở Trang chính

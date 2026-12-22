@@ -7,7 +7,10 @@
         </HorizontalScrollView>
     </LinearLayout>
     <vn.autocar.headunit.EqView android:id="@+id/eq_view" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="8dp" />
-    <TextView android:id="@+id/eq_error" style="@style/T.Dim" android:maxLines="3" android:visibility="gone" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+        <TextView android:id="@+id/eq_status" style="@style/T.Dim" android:layout_width="0dp" android:layout_weight="1" android:maxLines="3" />
+        <TextView android:id="@+id/eq_native" style="@style/Btn" android:text="EQ gốc của xe" android:layout_marginLeft="12dp" />
+    </LinearLayout>
     <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical">
         <TextView style="@style/T.Dim" android:text="Bass" />
         <SeekBar android:id="@+id/bass" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:max="1000" />

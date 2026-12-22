@@ -18,8 +18,8 @@ android {
         applicationId = "vn.autocar.headunit"
         minSdk = 23 // Android 6.0
         targetSdk = 28 // Cài trực tiếp bằng APK lên đầu Android 6, không phát hành qua Play
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
         buildConfigField("String", "UPDATE_REPO", "\"${properties("update.properties").getProperty("repo", "").trim()}\"")
     }
 

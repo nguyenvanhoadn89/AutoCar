@@ -128,6 +128,19 @@ class Core(val app: Application) {
         if (LocationManager.GPS_PROVIDER in lm.allProviders) lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1_000, 0f, gps)
     }
 
+    private val handler = Handler(Looper.getMainLooper())
+    private val audio = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    /** Android đang phát tiếng nhạc, gồm nhạc Bluetooth nếu Android là bên giải mã. */
+    var soundActive = false; private set
+    val eqPath get() = EqPath.of(phone.media?.playing == true, soundActive)
+    private val watchSound = object : Runnable {
+        override fun run() {
+            val on = audio.isMusicActive
+            if (on != soundActive) { soundActive = on; if (on) eq.refresh(); changed() }
+            handler.postDelayed(this, 2_000)
+        }
+    }
+
     private var started = false
     private var session: MediaSession? = null
     private var wasRinging = false
@@ -150,6 +163,7 @@ class Core(val app: Application) {
             })
         }
         changed()
+        handler.post(watchSound)
     }
 
     fun observe(l: () -> Unit) { listeners += l; l() }
@@ -182,8 +196,7 @@ class Core(val app: Application) {
             MediaCommand.NEXT -> KeyEvent.KEYCODE_MEDIA_NEXT
             MediaCommand.PREV -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
         }
-        val am = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, key))
-        am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, key))
+        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, key))
+        audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, key))
     }
 }

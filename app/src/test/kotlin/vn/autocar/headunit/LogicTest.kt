@@ -49,6 +49,13 @@ class LogicTest {
         assertEquals(27f * 3, end[29 * 2 + 1], 2f)
     }
 
+    @Test fun tellsWhetherPhoneMusicPassesTheEq() {
+        assertEquals(EqPath.PHONE, EqPath.of(phonePlaying = true, soundActive = true))
+        assertEquals(EqPath.BYPASS, EqPath.of(phonePlaying = true, soundActive = false))
+        assertEquals(EqPath.SOUND, EqPath.of(phonePlaying = false, soundActive = true))
+        assertEquals(EqPath.SILENT, EqPath.of(phonePlaying = false, soundActive = false))
+    }
+
     @Test fun tunnelByLostGps() {
         val t = TunnelDetector()
         assertFalse(t.inside(100_000)) // chưa từng có GPS

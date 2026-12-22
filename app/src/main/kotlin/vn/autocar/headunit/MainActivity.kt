@@ -9,6 +9,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.media.AudioManager
+import android.media.audiofx.AudioEffect
+import android.os.Build
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -308,6 +310,10 @@ class MainActivity : Activity() {
         v<EqView>(R.id.eq_view).onChange = { b, g -> car.eq.setGain(b, g); renderEq() }
         slide(R.id.bass) { car.eq.bass = it }
         slide(R.id.surround) { car.eq.surround = it }
+        val native = Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL)
+            .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, 0).putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName)
+        show(R.id.eq_native, native.resolveActivity(packageManager) != null)
+        click(R.id.eq_native) { startActivityForResult(native, 2) } // bảng EQ cần biết app nào gọi
         v<SeekBar>(R.id.bass).progress = car.eq.bass
         v<SeekBar>(R.id.surround).progress = car.eq.surround
     }
@@ -321,7 +327,7 @@ class MainActivity : Activity() {
         for (i in 0 until row.childCount) row.getChildAt(i).run { isSelected = tag == e.preset }
         v<View>(R.id.bass).isEnabled = e.hasBass
         v<View>(R.id.surround).isEnabled = e.hasSurround
-        show(R.id.eq_error, e.error != null); text(R.id.eq_error, e.error ?: "")
+        text(R.id.eq_status, e.error ?: if (e.enabled) car.eqPath.text else "EQ đang tắt")
     }
 
     // --- Cài đặt và kiểm tra phần cứng ---
@@ -348,8 +354,10 @@ class MainActivity : Activity() {
             line(p.hasAvrcp, "Điều khiển nhạc (AVRCP)", "có; tên bài chỉ hiện nếu firmware của xe hỗ trợ", "không có, dùng app Bluetooth gốc"),
             line(p.hasHandsFree, "Cuộc gọi (HFP)", "có, âm thanh tự trả về điện thoại", "không có; để dùng mic điện thoại, tắt mục Cuộc gọi của xe trên điện thoại"),
             line(car.eq.active, "EQ toàn hệ thống", "${car.eq.centers.size} băng tần", car.eq.error ?: "đang tắt"),
+            "    " + car.eqPath.text,
             line(packageManager.hasSystemFeature(PackageManager.FEATURE_LOCATION_GPS), "GPS", "có", "không có, không hiện được vị trí xe"),
             line(car.nav.voiceReady == true, "Giọng đọc tiếng Việt", "có", "chưa có, cài bộ đọc tiếng Việt để nghe chỉ đường"),
+            "Đầu xe: ${Build.MANUFACTURER} ${Build.MODEL} · ${Build.HARDWARE} · ${Build.DISPLAY} · Android ${Build.VERSION.RELEASE}",
         ).joinToString("\n"))
     }
 
