@@ -49,6 +49,28 @@ class LogicTest {
         assertEquals(27f * 3, end[29 * 2 + 1], 2f)
     }
 
+    @Test fun tunnelByLostGps() {
+        val t = TunnelDetector()
+        assertFalse(t.inside(100_000)) // chưa từng có GPS
+        for (s in 1..10L) t.onFix(s * 1000, 15f)
+        assertFalse(t.inside(13_000)); assertTrue(t.inside(14_500))
+        t.restart(); assertTrue("đổi màu tạo lại màn hình, không được quên đang ở trong hầm", t.inside(15_000))
+        t.onFix(40_000, 15f); assertTrue(t.inside(40_100)) // một điểm GPS lẻ chưa phải ra hầm
+        t.onFix(41_000, 15f); t.onFix(42_000, 15f); assertFalse(t.inside(42_100))
+        t.restart(); assertFalse("vừa quay lại từ app khác", t.inside(90_000))
+        t.onFix(100_000, 0f); assertFalse("đỗ xe mất GPS", t.inside(200_000))
+    }
+
+    @Test fun tunnelByLightSensor() {
+        val stuck = TunnelDetector(); stuck.onLight(1_000, 0f); assertFalse(stuck.inside(60_000)) // cảm biến hỏng
+        val t = TunnelDetector()
+        t.onLight(1_000, 5_000f); t.onLight(10_000, 10f)
+        assertFalse(t.inside(11_000)); t.onLight(11_500, 4_000f); assertFalse(t.inside(20_000)) // bóng cầu vượt
+        t.onLight(30_000, 10f); assertTrue(t.inside(32_500))
+        t.onLight(33_000, 90f); assertTrue(t.inside(40_000)) // đèn trong hầm
+        t.onLight(50_000, 3_000f); assertFalse(t.inside(52_500))
+    }
+
     @Test fun missingRouteIsNull() = assertNull(Route.fromOsrm("""{"code":"NoRoute"}"""))
 
     @Test fun formatsForVietnameseDrivers() {

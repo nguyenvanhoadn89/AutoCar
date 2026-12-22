@@ -18,13 +18,13 @@
         <include layout="@layout/page_settings" />
     </FrameLayout>
 </LinearLayout>
-    <LinearLayout android:id="@+id/call" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:background="#F20F1317" android:clickable="true" android:elevation="12dp" android:visibility="gone">
+    <LinearLayout android:id="@+id/call" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:background="@color/call_bg" android:clickable="true" android:elevation="12dp" android:visibility="gone">
         <TextView android:id="@+id/call_state" style="@style/T.Dim" android:textSize="18sp" />
         <TextView android:id="@+id/call_name" style="@style/T" android:textSize="36sp" android:layout_margin="8dp" />
         <TextView android:id="@+id/call_number" style="@style/T.Dim" android:textSize="20sp" />
         <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="28dp">
-            <TextView android:id="@+id/call_answer" style="@style/Btn" android:layout_width="180dp" android:layout_height="68dp" android:background="@drawable/btn_go" android:text="Nghe" android:textSize="20sp" android:layout_marginRight="20dp" />
-            <TextView android:id="@+id/call_end" style="@style/Btn" android:layout_width="180dp" android:layout_height="68dp" android:background="@drawable/btn_stop" android:text="Từ chối" android:textSize="20sp" android:layout_marginRight="20dp" />
+            <TextView android:id="@+id/call_answer" style="@style/Btn" android:layout_width="180dp" android:layout_height="68dp" android:background="@drawable/btn_go" android:textColor="#FFFFFF" android:text="Nghe" android:textSize="20sp" android:layout_marginRight="20dp" />
+            <TextView android:id="@+id/call_end" style="@style/Btn" android:layout_width="180dp" android:layout_height="68dp" android:background="@drawable/btn_stop" android:textColor="#FFFFFF" android:text="Từ chối" android:textSize="20sp" android:layout_marginRight="20dp" />
             <TextView android:id="@+id/call_hide" style="@style/Btn" android:layout_height="68dp" android:text="Ẩn" />
         </LinearLayout>
         <TextView android:id="@+id/call_mic" style="@style/T.Dim" android:text="Nói vào mic của điện thoại" android:layout_marginTop="20dp" />

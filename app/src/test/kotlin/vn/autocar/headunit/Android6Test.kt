@@ -149,4 +149,25 @@ class Android6Test {
         assertEquals(21.0278, map.mapCenter.latitude, 0.001)
         assertTrue(map.overlays.any { it is org.osmdroid.views.overlay.Marker })
     }
+
+    @Test fun nightStartsAt18() {
+        fun at(h: Int, m: Int) = app.core.night(java.util.Calendar.getInstance().apply { set(2026, 5, 21, h, m, 0) }.timeInMillis)
+        assertTrue(at(5, 59)); assertFalse(at(6, 0)); assertFalse(at(17, 59)); assertTrue(at(18, 0))
+    }
+
+    @Test fun dayIsLightNightIsDarkAndButtonSwitches() {
+        app.core.dayNight = DayNight.DAY
+        val c = Robolectric.buildActivity(MainActivity::class.java).setup()
+        fun bg() = c.get().getColor(R.color.bg)
+        assertEquals(0xFFEDF1F4.toInt(), bg()); assertEquals("Ban ngày", c.get().text(R.id.night))
+        app.core.dayNight = DayNight.NIGHT
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(2)) // nhịp mỗi giây phát hiện và đổi màu
+        assertEquals(0xFF0F1317.toInt(), bg()); assertEquals("Ban đêm", c.get().text(R.id.night))
+        c.get().findViewById<View>(R.id.night).performClick(); idle()
+        assertEquals(DayNight.AUTO, app.core.dayNight); assertEquals("Tự động", c.get().text(R.id.night))
+        val before = app.core.night()
+        c.get().findViewById<View>(R.id.night).performClick(); idle()
+        assertEquals(!before, app.core.night())
+        assertEquals((if (before) 0xFFEDF1F4 else 0xFF0F1317).toInt(), bg())
+    }
 }

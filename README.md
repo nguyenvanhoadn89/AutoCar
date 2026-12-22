@@ -3,7 +3,7 @@
 App cho màn hình ô tô chạy **Android 6.0** trở lên: bản đồ có vị trí xe, nhạc và cuộc gọi từ điện thoại qua Bluetooth,
 chỉnh âm (EQ) ngay trên đầu xe. Dùng được với điện thoại Android và iPhone, **không cần cài app trên điện thoại**.
 
-<img src="docs/home.png" alt="Trang chính khi đang dẫn đường" width="700">
+<img src="docs/home.png" alt="Trang chính ban ngày" width="420"> <img src="docs/home-night.png" alt="Trang chính ban đêm" width="420">
 
 ## Cài đặt
 
@@ -23,7 +23,9 @@ App tự báo khi có bản mới. Đầu xe đã root thì cài thẳng, không
 - **Nhạc**: phát từ điện thoại; phát, dừng, chuyển bài, dùng được phím trên vô lăng; hiện tên bài nếu firmware của xe hỗ trợ
 - **EQ**: chỉnh từng băng tần, mẫu có sẵn (Bolero, Pop, Rock, EDM...), bass, âm vòm
 - **Điện thoại**: hiện người gọi, nghe, từ chối, quay số. Âm thanh cuộc gọi được trả về điện thoại để dùng **mic của điện thoại**
-- Chế độ ban đêm, gọi Google Assistant hoặc Siri, tự mở khi nổ máy
+- **Ban ngày sáng, ban đêm tối**: tự chuyển lúc 18 giờ và 6 giờ, và khi xe vào hầm (nhờ cảm biến ánh sáng nếu đầu xe có,
+  hoặc khi đang chạy thì mất GPS); có nút chọn tay ở Trang chính
+- Gọi Google Assistant hoặc Siri, tự mở khi nổ máy
 
 ## Phụ thuộc vào đầu xe
 
@@ -64,6 +66,7 @@ Bản mới phải ký cùng khoá với bản đang cài, nên hãy sao lưu `k
 | --- | --- |
 | `MainActivity.kt`, `DriveView.kt` | Các trang; cảnh lái xe ở Trang chính |
 | `MapScreen.kt`, `Navigator.kt`, `Route.kt`, `MapService.kt` | Bản đồ, dẫn đường, tuyến, máy chủ bản đồ và HTTPS |
+| `DayNight.kt` | Chế độ ngày, đêm và nhận biết xe vào hầm |
 | `PhoneLink.kt` | Nhạc và cuộc gọi qua Bluetooth |
 | `EqEngine.kt`, `EqPreset.kt`, `EqView.kt` | Chỉnh âm |
 | `Update.kt` | Tự cập nhật từ GitHub |

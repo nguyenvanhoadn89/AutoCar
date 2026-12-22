@@ -31,8 +31,8 @@ class DriveView(c: Context, a: AttributeSet?) : View(c, a) {
     private val ground = Paint()
     private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
     private val asphalt = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val edge = fill(0xFF8FA0AE.toInt())
-    private val dash = fill(0xFFDCE4EA.toInt())
+    private val edge = fill(c.getColor(R.color.road_edge))
+    private val dash = fill(c.getColor(R.color.road_dash))
     private val ribbon = Paint(Paint.ANTI_ALIAS_FLAG)
     private val shadow = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
@@ -59,13 +59,13 @@ class DriveView(c: Context, a: AttributeSet?) : View(c, a) {
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         if (w == 0 || h == 0) return
         val hz = horizon
-        fun vertical(from: Float, to: Float, vararg colors: Int) = LinearGradient(0f, from, 0f, to, colors, null, Shader.TileMode.CLAMP)
-        sky.shader = vertical(0f, hz, 0xFF0A1017.toInt(), 0xFF1E3142.toInt())
-        ground.shader = vertical(hz, h.toFloat(), 0xFF1A2530.toInt(), 0xFF0D1319.toInt())
-        asphalt.shader = vertical(hz, h.toFloat(), 0xFF33404C.toInt(), 0xFF1F272F.toInt())
-        ribbon.shader = vertical(hz, h.toFloat(), 0x553D9BFF, 0xFF3D9BFF.toInt())
-        glow.shader = RadialGradient(w / 2f, hz, w * 0.5f, 0x664F86B0, Color.TRANSPARENT, Shader.TileMode.CLAMP)
-        shadow.shader = RadialGradient(0f, 0f, 1f, 0xCC000000.toInt(), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+        fun vertical(from: Float, to: Float, top: Int, bottom: Int) = LinearGradient(0f, from, 0f, to, context.getColor(top), context.getColor(bottom), Shader.TileMode.CLAMP)
+        sky.shader = vertical(0f, hz, R.color.sky_top, R.color.sky_bottom)
+        ground.shader = vertical(hz, h.toFloat(), R.color.ground_top, R.color.ground_bottom)
+        asphalt.shader = vertical(hz, h.toFloat(), R.color.road_top, R.color.road_bottom)
+        ribbon.shader = vertical(hz, h.toFloat(), R.color.ribbon_top, R.color.ribbon_bottom)
+        glow.shader = RadialGradient(w / 2f, hz, w * 0.5f, context.getColor(R.color.glow), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+        shadow.shader = RadialGradient(0f, 0f, 1f, context.getColor(R.color.car_shadow), Color.TRANSPARENT, Shader.TileMode.CLAMP)
     }
 
     override fun onDraw(c: Canvas) {

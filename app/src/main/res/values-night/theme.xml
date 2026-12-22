@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#0F1317</color>
+    <color name="surface">#1A2027</color>
+    <color name="raised">#2A323B</color>
+    <color name="text">#F1F4F6</color>
+    <color name="dim">#9AA6B0</color>
+    <color name="accent">#FFB547</color>
+    <color name="accent_text">#FFB547</color>
+    <color name="go">#2E9E63</color>
+    <color name="stop">#C9443F</color>
+    <color name="press">#40FFFFFF</color>
+    <color name="glass">#D9141A20</color>
+    <color name="chip">#00000000</color>
+    <color name="call_bg">#F20F1317</color>
+    <color name="sky_top">#0A1017</color>
+    <color name="sky_bottom">#1E3142</color>
+    <color name="ground_top">#1A2530</color>
+    <color name="ground_bottom">#0D1319</color>
+    <color name="road_top">#33404C</color>
+    <color name="road_bottom">#1F272F</color>
+    <color name="road_edge">#8FA0AE</color>
+    <color name="road_dash">#DCE4EA</color>
+    <color name="ribbon_top">#553D9BFF</color>
+    <color name="ribbon_bottom">#FF3D9BFF</color>
+    <color name="glow">#664F86B0</color>
+    <color name="car_shadow">#CC000000</color>
+    <style name="AppTheme" parent="android:Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:textColorPrimary">@color/text</item>
+        <!-- Cửa sổ chờ dùng cấu hình của hệ thống nên sẽ loé trắng khi mở app ban đêm -->
+        <item name="android:windowDisablePreview">true</item>
+    </style>
+</resources>

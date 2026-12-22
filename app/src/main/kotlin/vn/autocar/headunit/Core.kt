@@ -12,6 +12,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
@@ -23,7 +27,9 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.view.KeyEvent
+import java.util.Calendar
 
 class CarApp : Application() {
     lateinit var core: Core
@@ -84,17 +90,37 @@ class Core(val app: Application) {
     var autoStart: Boolean get() = prefs.getBoolean("boot", true); set(v) = prefs.edit().putBoolean("boot", v).apply()
     var phoneMic: Boolean get() = prefs.getBoolean("phone_mic", true); set(v) { prefs.edit().putBoolean("phone_mic", v).apply(); phone.applyCallPolicy() }
 
+    var dayNight: DayNight
+        get() = DayNight.values().getOrElse(prefs.getInt("day_night", 0)) { DayNight.AUTO }
+        set(v) = prefs.edit().putInt("day_night", v.ordinal).apply()
+    private val tunnel = TunnelDetector()
+    /** Đang cần giao diện tối. Tự động: từ 18 giờ tới 6 giờ sáng, hoặc khi xe vào hầm. */
+    fun night(now: Long = System.currentTimeMillis()) = when (dayNight) {
+        DayNight.DAY -> false
+        DayNight.NIGHT -> true
+        DayNight.AUTO -> tunnel.inside(SystemClock.elapsedRealtime()) ||
+            Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.HOUR_OF_DAY) !in 6..17
+    }
+
     private val gps = object : LocationListener {
-        override fun onLocationChanged(l: Location) = nav.onLocation(l)
+        override fun onLocationChanged(l: Location) { tunnel.onFix(SystemClock.elapsedRealtime(), l.speed); nav.onLocation(l) }
         @Deprecated("Deprecated in Java") override fun onStatusChanged(p: String?, s: Int, e: Bundle?) {}
         override fun onProviderEnabled(p: String) {}
-        override fun onProviderDisabled(p: String) {}
+        override fun onProviderDisabled(p: String) = tunnel.restart()
+    }
+    private val light = object : SensorEventListener {
+        override fun onSensorChanged(e: SensorEvent) = tunnel.onLight(SystemClock.elapsedRealtime(), e.values[0])
+        override fun onAccuracyChanged(s: Sensor?, a: Int) {}
     }
 
     /** Gọi khi màn hình hiện/ẩn. Đang dẫn đường thì giữ GPS để vẫn đọc chỉ dẫn khi mở app khác. */
     fun trackLocation(on: Boolean) {
         val lm = app.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         lm.removeUpdates(gps)
+        tunnel.restart()
+        val sensors = app.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        sensors.unregisterListener(light)
+        if (on) sensors.getDefaultSensor(Sensor.TYPE_LIGHT)?.let { sensors.registerListener(light, it, SensorManager.SENSOR_DELAY_NORMAL) }
         if (!on && !nav.guiding) return
         if (app.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return
         // Vị trí lần trước để bản đồ mở đúng chỗ ngay khi GPS chưa bắt được sóng.

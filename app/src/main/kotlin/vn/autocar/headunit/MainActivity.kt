@@ -7,6 +7,7 @@ import android.bluetooth.BluetoothAdapter
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Bundle
@@ -49,6 +50,7 @@ class MainActivity : Activity() {
     private var hiddenCall = false
     private var number = ""
     private var page = 0
+    private var night = false
 
     private fun <T : View> v(id: Int): T = findViewById(id)
     private fun text(id: Int, s: String) { val t = v<TextView>(id); if (t.text.toString() != s) t.text = s }
@@ -56,6 +58,16 @@ class MainActivity : Activity() {
     private fun show(id: Int, on: Boolean) { v<View>(id).visibility = if (on) View.VISIBLE else View.GONE }
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
     private fun granted(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
+
+    /** Chọn bộ màu values (ban ngày) hoặc values-night trước khi nạp giao diện. */
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        night = base.core.night()
+        applyOverrideConfiguration(Configuration().apply {
+            fontScale = base.resources.configuration.fontScale
+            uiMode = if (night) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+        })
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -67,6 +79,8 @@ class MainActivity : Activity() {
         car.http // đặt CA mới trước khi bản đồ tải ảnh đầu tiên
         setContentView(R.layout.main)
         map = MapScreen(this, car.nav)
+        map.setNight(night)
+        savedInstanceState?.run { number = getString("number", ""); hiddenCall = getBoolean("hidden_call"); text(R.id.number, number) }
         tabs.forEach { (tab, page) -> click(tab) { open(page) } }
         setupMedia(); setupPhone(); setupEq(); setupSettings()
         open(savedInstanceState?.getInt("page") ?: R.id.page_home)
@@ -83,7 +97,7 @@ class MainActivity : Activity() {
         currentFocus?.let { (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(it.windowToken, 0) }
     }
 
-    override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putInt("page", page) }
+    override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putInt("page", page); o.putString("number", number); o.putBoolean("hidden_call", hiddenCall) }
 
     override fun onStart() {
         super.onStart()
@@ -123,6 +137,7 @@ class MainActivity : Activity() {
             text(R.id.clock, clock.format(now))
             text(R.id.date, date.format(now).replaceFirstChar { it.uppercase() })
             speed(); progress()
+            if (car.night() != night) { recreate(); return }
             handler.postDelayed(this, 1_000)
         }
     }
@@ -173,15 +188,19 @@ class MainActivity : Activity() {
         click(R.id.home_google) { map.openGoogleMaps() }
         click(R.id.assistant) { if (!car.phone.assistant()) toast("Không mở được trợ lý qua Bluetooth") }
         click(R.id.night) {
-            val on = !v<View>(R.id.night).isSelected
-            v<View>(R.id.night).isSelected = on
-            map.setNight(on)
-            window.attributes = window.attributes.apply { screenBrightness = if (on) 0.05f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
+            car.dayNight = car.dayNight.next(night)
+            if (car.night() != night) recreate() else renderDayNight()
         }
+        renderDayNight()
         for (id in intArrayOf(R.id.volume, R.id.eq_volume)) {
             v<SeekBar>(id).max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
             slide(id) { audio.setStreamVolume(AudioManager.STREAM_MUSIC, it, 0) }
         }
+    }
+
+    private fun renderDayNight() = v<TextView>(R.id.night).run {
+        text = car.dayNight.label
+        setCompoundDrawablesWithIntrinsicBounds(0, car.dayNight.icon, 0, 0)
     }
 
     private fun syncVolume() { for (id in intArrayOf(R.id.volume, R.id.eq_volume)) v<SeekBar>(id).progress = audio.getStreamVolume(AudioManager.STREAM_MUSIC) }

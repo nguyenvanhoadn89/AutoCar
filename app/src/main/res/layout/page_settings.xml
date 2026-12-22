@@ -12,7 +12,7 @@
         <Switch android:id="@+id/set_mic" style="@style/Check" android:text="Cuộc gọi dùng mic của điện thoại" android:layout_marginTop="12dp" />
         <Switch android:id="@+id/set_voice" style="@style/Check" android:text="Đọc chỉ dẫn đường" />
         <Switch android:id="@+id/set_boot" style="@style/Check" android:text="Tự mở khi nổ máy" />
-        <TextView style="@style/T" android:text="Kiểm tra đầu xe" android:textColor="@color/accent" android:layout_marginTop="14dp" />
+        <TextView style="@style/T" android:text="Kiểm tra đầu xe" android:textColor="@color/accent_text" android:layout_marginTop="14dp" />
         <TextView android:id="@+id/set_diag" style="@style/T.Dim" android:maxLines="30" android:lineSpacingExtra="5dp" android:layout_marginTop="4dp" />
         <TextView android:id="@+id/set_version" style="@style/T.Dim" android:layout_marginTop="14dp" />
     </LinearLayout>
