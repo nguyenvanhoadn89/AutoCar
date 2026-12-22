@@ -1,0 +1,9 @@
+<!-- Ô tô nhìn từ trên xuống, đầu xe hướng lên (hướng Bắc) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="56dp" android:height="56dp" android:viewportWidth="56" android:viewportHeight="56">
+    <path android:fillColor="#33000000" android:pathData="M28,28m-27,0a27,27 0 1,1 54,0a27,27 0 1,1 -54,0" />
+    <path android:fillColor="#20252B" android:pathData="M15,14h4v8h-4zM37,14h4v8h-4zM15,35h4v8h-4zM37,35h4v8h-4z" />
+    <path android:fillColor="#E5392F" android:strokeColor="#FFFFFF" android:strokeWidth="1.5" android:pathData="M22,5h12c4,0 6,4 6,9v28c0,6 -2,9 -6,9H22c-4,0 -6,-3 -6,-9V14c0,-5 2,-9 6,-9z" />
+    <path android:fillColor="#16202A" android:pathData="M20,18c5,-3 11,-3 16,0l-2,7H22z" />
+    <path android:fillColor="#16202A" android:pathData="M22,38h12l2,6c-5,2 -11,2 -16,0z" />
+    <path android:fillColor="#FFF3B0" android:pathData="M19,8h5v3h-5zM32,8h5v3h-5z" />
+</vector>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/page_settings" android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
+        <TextView android:id="@+id/set_status" style="@style/T" android:textSize="22sp" android:maxLines="2" />
+        <TextView style="@style/T.Dim" android:maxLines="3" android:text="Ghép nối điện thoại Android hoặc iPhone bằng Bluetooth như loa bình thường, không cần cài app trên điện thoại." android:layout_marginTop="4dp" />
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="12dp">
+            <TextView android:id="@+id/set_bt" style="@style/Btn" android:text="Bluetooth" android:layout_marginRight="10dp" />
+            <TextView android:id="@+id/set_visible" style="@style/Btn" android:text="Cho phép tìm thấy xe" android:layout_marginRight="10dp" />
+            <TextView android:id="@+id/set_wifi" style="@style/Btn" android:text="Wi-Fi" android:layout_marginRight="10dp" />
+            <TextView android:id="@+id/set_update" style="@style/Btn" android:text="Kiểm tra cập nhật" />
+        </LinearLayout>
+        <Switch android:id="@+id/set_mic" style="@style/Check" android:text="Cuộc gọi dùng mic của điện thoại" android:layout_marginTop="12dp" />
+        <Switch android:id="@+id/set_voice" style="@style/Check" android:text="Đọc chỉ dẫn đường" />
+        <Switch android:id="@+id/set_boot" style="@style/Check" android:text="Tự mở khi nổ máy" />
+        <TextView style="@style/T" android:text="Kiểm tra đầu xe" android:textColor="@color/accent" android:layout_marginTop="14dp" />
+        <TextView android:id="@+id/set_diag" style="@style/T.Dim" android:maxLines="30" android:lineSpacingExtra="5dp" android:layout_marginTop="4dp" />
+        <TextView android:id="@+id/set_version" style="@style/T.Dim" android:layout_marginTop="14dp" />
+    </LinearLayout>
+</ScrollView>

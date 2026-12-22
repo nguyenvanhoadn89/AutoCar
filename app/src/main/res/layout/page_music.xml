@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/page_music" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_vertical" android:padding="20dp">
+    <ImageView android:layout_width="190dp" android:layout_height="190dp" android:padding="48dp" android:src="@drawable/ic_music" android:tint="@color/accent" android:background="@drawable/card" android:contentDescription="Nhạc từ điện thoại" />
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:layout_marginLeft="24dp">
+        <TextView android:id="@+id/source" style="@style/T.Dim" />
+        <TextView android:id="@+id/title" style="@style/T" android:textSize="28sp" android:maxLines="2" android:layout_marginTop="4dp" />
+        <TextView android:id="@+id/artist" style="@style/T.Dim" android:textSize="19sp" />
+        <ProgressBar android:id="@+id/progress" style="?android:attr/progressBarStyleHorizontal" android:progressDrawable="@drawable/bar" android:minHeight="6dp" android:layout_width="match_parent" android:layout_height="6dp" android:layout_marginTop="14dp" />
+        <TextView android:id="@+id/time" style="@style/T.Dim" />
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="12dp">
+            <ImageView android:id="@+id/prev" style="@style/Ico" android:layout_width="76dp" android:layout_height="64dp" android:src="@drawable/ic_prev" android:contentDescription="Bài trước" android:layout_marginRight="12dp" />
+            <ImageView android:id="@+id/play" style="@style/Ico" android:layout_width="96dp" android:layout_height="64dp" android:src="@drawable/ic_play" android:contentDescription="Phát hoặc tạm dừng" android:layout_marginRight="12dp" />
+            <ImageView android:id="@+id/next" style="@style/Ico" android:layout_width="76dp" android:layout_height="64dp" android:src="@drawable/ic_next" android:contentDescription="Bài sau" android:layout_marginRight="12dp" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical" android:layout_marginTop="10dp">
+            <TextView style="@style/T.Dim" android:text="Âm lượng" />
+            <SeekBar android:id="@+id/volume" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

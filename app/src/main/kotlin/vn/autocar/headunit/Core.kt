@@ -1,0 +1,163 @@
+package vn.autocar.headunit
+
+import android.Manifest
+import android.app.Application
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.media.AudioManager
+import android.media.session.MediaSession
+import android.media.session.PlaybackState
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.view.KeyEvent
+
+class CarApp : Application() {
+    lateinit var core: Core
+    override fun onCreate() {
+        super.onCreate()
+        core = Core(this)
+    }
+}
+
+val Context.core: Core get() = (applicationContext as CarApp).core
+
+/** Giữ tiến trình sống để EQ và cuộc gọi hoạt động cả khi đang mở Google Maps. */
+class CarService : Service() {
+    override fun onBind(intent: Intent?): IBinder? = null
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        @Suppress("DEPRECATION")
+        val b = if (Build.VERSION.SDK_INT >= 26) {
+            getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("car", "AutoCar", NotificationManager.IMPORTANCE_LOW))
+            Notification.Builder(this, "car")
+        } else Notification.Builder(this)
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        startForeground(1, b.setSmallIcon(R.drawable.ic_app).setContentTitle("AutoCar").setContentText("Chạm để quay lại màn hình xe").setContentIntent(open).build())
+        core.start()
+        return START_STICKY
+    }
+
+    companion object {
+        fun start(c: Context) {
+            val i = Intent(c, CarService::class.java)
+            if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i)
+        }
+    }
+}
+
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(c: Context, i: Intent) {
+        if (i.action != Intent.ACTION_BOOT_COMPLETED && i.action != "android.intent.action.QUICKBOOT_POWERON") return
+        if (!c.core.autoStart) return
+        CarService.start(c)
+        c.startActivity(Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+}
+
+/** Trạng thái chung của xe. Mọi thuộc tính chỉ đọc/ghi trên luồng chính. */
+class Core(val app: Application) {
+    val prefs: SharedPreferences = app.getSharedPreferences("car", Context.MODE_PRIVATE)
+    val eq = EqEngine(prefs)
+    val phone = PhoneLink(app, { phoneMic }, ::changed)
+    /** Mã TLS gốc chỉ nạp ở lần dùng mạng đầu tiên. */
+    val http by lazy { secureClient(app) }
+    val nav = Navigator(app, Handler(Looper.getMainLooper()), object : MapSource {
+        private val service by lazy { MapService(http) }
+        override fun search(text: String, near: LatLon?) = service.search(text, near)
+        override fun route(from: LatLon, to: LatLon) = service.route(from, to)
+    }, ::changed)
+    private val listeners = LinkedHashSet<() -> Unit>()
+
+    var autoStart: Boolean get() = prefs.getBoolean("boot", true); set(v) = prefs.edit().putBoolean("boot", v).apply()
+    var phoneMic: Boolean get() = prefs.getBoolean("phone_mic", true); set(v) { prefs.edit().putBoolean("phone_mic", v).apply(); phone.applyCallPolicy() }
+
+    private val gps = object : LocationListener {
+        override fun onLocationChanged(l: Location) = nav.onLocation(l)
+        @Deprecated("Deprecated in Java") override fun onStatusChanged(p: String?, s: Int, e: Bundle?) {}
+        override fun onProviderEnabled(p: String) {}
+        override fun onProviderDisabled(p: String) {}
+    }
+
+    /** Gọi khi màn hình hiện/ẩn. Đang dẫn đường thì giữ GPS để vẫn đọc chỉ dẫn khi mở app khác. */
+    fun trackLocation(on: Boolean) {
+        val lm = app.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        lm.removeUpdates(gps)
+        if (!on && !nav.guiding) return
+        if (app.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return
+        // Vị trí lần trước để bản đồ mở đúng chỗ ngay khi GPS chưa bắt được sóng.
+        if (nav.location == null) lm.allProviders.mapNotNull { lm.getLastKnownLocation(it) }.maxByOrNull { it.time }?.let { nav.onLocation(it) }
+        if (LocationManager.GPS_PROVIDER in lm.allProviders) lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1_000, 0f, gps)
+    }
+
+    private var started = false
+    private var session: MediaSession? = null
+    private var wasRinging = false
+
+    fun start() {
+        if (started) return
+        started = true
+        eq.attach()
+        phone.start()
+        nav.prepareVoice()
+        // Phím trên vô lăng gửi mã phím media tới phiên đang hoạt động; chuyển tiếp sang điện thoại.
+        @Suppress("DEPRECATION")
+        session = MediaSession(app, "AutoCar").apply {
+            setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS or MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS)
+            setCallback(object : MediaSession.Callback() {
+                override fun onPlay() = control(MediaCommand.PLAY)
+                override fun onPause() = control(MediaCommand.PAUSE)
+                override fun onSkipToNext() = control(MediaCommand.NEXT)
+                override fun onSkipToPrevious() = control(MediaCommand.PREV)
+            })
+        }
+        changed()
+    }
+
+    fun observe(l: () -> Unit) { listeners += l; l() }
+    fun unobserve(l: () -> Unit) { listeners -= l }
+
+    private fun changed() {
+        val ringing = phone.call.state == CallState.RINGING
+        // Đang mở app khác (ví dụ Google Maps): đưa AutoCar lên để hiện người gọi.
+        if (ringing && !wasRinging && !MainActivity.visible) app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        wasRinging = ringing
+        session?.run {
+            val playing = phone.media?.playing == true
+            setPlaybackState(PlaybackState.Builder()
+                .setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS)
+                .setState(if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, phone.positionMs, if (playing) 1f else 0f).build())
+            // Không giành phím media khi chưa điều khiển được điện thoại, để app Bluetooth gốc của xe nhận.
+            isActive = phone.canControl
+        }
+        listeners.toList().forEach { it() }
+    }
+
+    fun control(c: MediaCommand) {
+        // Phiên của app đang nhận phím media: gửi phím nữa sẽ quay vòng về đây.
+        if (phone.control(c) || phone.canControl) return
+        // Đầu xe dùng app Bluetooth riêng của hãng: gửi phím media để app đó xử lý.
+        val key = when (c) {
+            MediaCommand.PLAY -> KeyEvent.KEYCODE_MEDIA_PLAY
+            MediaCommand.PAUSE -> KeyEvent.KEYCODE_MEDIA_PAUSE
+            MediaCommand.TOGGLE -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+            MediaCommand.NEXT -> KeyEvent.KEYCODE_MEDIA_NEXT
+            MediaCommand.PREV -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
+        }
+        val am = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, key))
+        am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, key))
+    }
+}
