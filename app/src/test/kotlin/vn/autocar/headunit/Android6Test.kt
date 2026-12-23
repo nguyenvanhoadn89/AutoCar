@@ -283,12 +283,43 @@ class Android6Test {
             .putExtra("$ns.ATTRIBUTE_ID_1", 2).putExtra("$ns.VALUE_1", "Khánh Ly")); idle()
         val c = Robolectric.buildActivity(MainActivity::class.java).setup(); val a = c.get(); idle()
         assertEquals("Diễm Xưa", a.text(R.id.home_title)); assertEquals("Khánh Ly", a.text(R.id.home_artist))
+        fun volumes() = shadowOf(app).broadcastIntents.count { it.action == TsCar.VOLUME_DOWN }
+        repeat(3) { a.findViewById<View>(R.id.set_volume_down).performClick() }
+        assertEquals("ngoài cuộc gọi không được đụng mức nhạc", 0, volumes()); assertTrue(a.text(R.id.set_volume_level).contains("giảm 3 nấc"))
         app.sendBroadcast(callIntent(4, "0901")); idle()
         assertEquals(CallState.RINGING, core.phone.call.state)
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(2)); assertEquals(3, volumes()); assertEquals(0, core.pendingCallVolume)
         assertTrue("cuộc gọi hiện trên AutoCar", a.shown(R.id.call))
+        assertEquals(android.media.AudioManager.STREAM_VOICE_CALL, a.volumeControlStream)
+        a.findViewById<View>(R.id.call_volume_down).performClick(); assertEquals(TsCar.VOLUME_DOWN, shadowOf(app).broadcastIntents.last().action)
+        a.findViewById<View>(R.id.call_volume_up).performClick(); assertEquals(TsCar.VOLUME_UP, shadowOf(app).broadcastIntents.last().action)
         assertFalse("không đọc được bảng tham số thì không có nút mic", a.shown(R.id.call_mic_row))
-        app.sendBroadcast(callIntent(7, "0901")); idle(); assertFalse(a.shown(R.id.call))
+        app.sendBroadcast(callIntent(7, "0901")); idle(); assertFalse(a.shown(R.id.call)); assertEquals(android.media.AudioManager.STREAM_MUSIC, a.volumeControlStream)
         a.findViewById<View>(R.id.tab_phone).performClick(); idle(); assertTrue(a.shown(R.id.page_phone))
+        c.pause().stop().destroy()
+    }
+
+    @Test fun micTestTellsGoodWeakAndSilent() {
+        fun tone(peak: Int) = ShortArray(1600) { if (it % 40 < 20) peak.toShort() else (-peak).toShort() }
+        class Fake(val peak: Int, val error: Boolean = false) : MicTest.Audio {
+            var recorded = 0; var played = 0
+            override fun record(onBlock: (ShortArray) -> Boolean) { if (error) throw IOException("bận"); do recorded++ while (onBlock(tone(if (recorded <= 3) 20_000 else peak))) }
+            override fun play(sound: List<ShortArray>, go: () -> Boolean) { played = sound.size }
+        }
+        fun result(f: Fake): MicTest.State { var last: MicTest.State? = null; MicTest(f, 1) { last = it }.start(); waitFor("kết quả thử mic") { last?.done == true }; return last!! }
+        val good = Fake(5000); assertTrue(result(good).text.startsWith("✓")); assertEquals(10, good.recorded); assertEquals(10, good.played)
+        val weak = Fake(200); assertTrue(result(weak).text.startsWith("!")); assertEquals(10, weak.played)
+        val silent = Fake(0); assertTrue("tiếng bụp lúc mở mic không được tính", result(silent).text.startsWith("✗")); assertEquals(0, silent.played)
+        assertTrue(result(Fake(0, true)).text.contains("bận"))
+    }
+
+    @Test fun micRowIsAlwaysInSettings() {
+        app.core.start()
+        val c = Robolectric.buildActivity(MainActivity::class.java).setup(); val a = c.get()
+        a.open(R.id.page_settings); idle()
+        assertTrue(a.shown(R.id.set_mic_row)); assertTrue(a.shown(R.id.set_mic_test)); assertTrue(a.text(R.id.set_mic_note).contains("không cho app chỉnh"))
+        a.findViewById<View>(R.id.set_mic_test).performClick()
+        assertEquals(listOf(Manifest.permission.RECORD_AUDIO), shadowOf(a).lastRequestedPermission.requestedPermissions.toList())
         c.pause().stop().destroy()
     }
 

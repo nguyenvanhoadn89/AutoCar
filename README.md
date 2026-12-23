@@ -43,7 +43,7 @@ Vai trò "phía xe" của Bluetooth do hãng đầu xe quyết định. Mục **
   vì âm thanh không đi qua Android.
 - Muốn nghe gọi trên điện thoại mà tiếng vẫn sang xe thì tắt mục **Cuộc gọi** của xe trong cài đặt Bluetooth trên điện thoại.
 - Đầu xe TS (`com.ts.MainUI`): AutoCar tự báo đầu xe chuyển sang chế độ nhạc Bluetooth để nhạc điện thoại không bị ngắt. Màn hình
-  cuộc gọi và Cài đặt có nút **Mic −/+** để chỉnh độ nhạy mic của xe.
+  cuộc gọi và Cài đặt có nút **Mic −/+** để chỉnh độ nhạy mic của xe, nút **Thử mic** thu 5 giây rồi phát lại; **Loa −/+** chỉnh riêng âm lượng cuộc gọi (chỉnh trong Cài đặt thì áp dụng từ cuộc gọi tới).
 - Mục này cũng có nhật ký gần nhất của Bluetooth và YouTube, hữu ích khi nhạc tự dừng.
 
 Muốn đổi mũi tên trong Google Maps thành ô tô: khi đang dẫn đường, chạm vào mũi tên rồi chọn hình xe.

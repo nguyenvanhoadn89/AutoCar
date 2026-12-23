@@ -218,6 +218,9 @@ class Core(val app: Application) {
         val callStarted = busy && !inCall
         val callEnded = !busy && inCall
         if (callStarted) attempt("Mic") { mic?.restore() }
+        // Chờ đầu xe chuyển sang mức âm của cuộc gọi (từ lúc đổ chuông).
+        if (callStarted && pendingCallVolume != 0) handler.postDelayed(applyCallVolume, 1_000)
+        if (callEnded) handler.removeCallbacks(applyCallVolume)
         inCall = busy
         if (callStarted) {
             handler.removeCallbacks(resumePhoneMusic)
@@ -253,6 +256,43 @@ class Core(val app: Application) {
         listeners.toList().forEach { it() }
     }
 
+    /** Số nấc loa cuộc gọi đã chỉnh trong Cài đặt, chờ áp dụng: ngoài cuộc gọi thì lệnh của đầu xe TS lại chỉnh mức nhạc. */
+    var pendingCallVolume: Int get() = prefs.getInt("call_volume_steps", 0); private set(v) = prefs.edit().putInt("call_volume_steps", v).apply()
+
+    private val applyCallVolume = Runnable {
+        if (phone.call.state == CallState.IDLE) return@Runnable // gọi quá ngắn, để dành cho cuộc sau
+        val steps = pendingCallVolume
+        pendingCallVolume = 0
+        repeat(kotlin.math.abs(steps)) { TsCar.volume(app, steps > 0) }
+        changed()
+    }
+
+    /** Âm lượng cuộc gọi phát ra loa xe. */
+    fun callVolume(up: Boolean) {
+        if (tsCar) {
+            if (phone.call.state != CallState.IDLE) TsCar.volume(app, up)
+            else { pendingCallVolume = (pendingCallVolume + if (up) 1 else -1).coerceIn(-20, 20); changed() }
+            return
+        }
+        val by = if (up) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER
+        for (stream in intArrayOf(AudioManager.STREAM_VOICE_CALL, STREAM_BLUETOOTH_SCO)) attempt("Âm lượng cuộc gọi") { audio.adjustStreamVolume(stream, by, 0) }
+    }
+
+    private var resumeAfterMic = false
+    /** Tạm im tiếng để thử mic; trình phát trong app tự dừng và phát lại theo audio focus. */
+    fun micTest(on: Boolean) {
+        if (on) {
+            @Suppress("DEPRECATION") audio.requestAudioFocus(micFocus, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            resumeAfterMic = phone.media?.playing == true
+            if (resumeAfterMic) phone.control(MediaCommand.PAUSE)
+            if (audio.isMicrophoneMute) { phone.note("mic đang bị tắt, bật lại"); audio.isMicrophoneMute = false }
+        } else {
+            @Suppress("DEPRECATION") audio.abandonAudioFocus(micFocus)
+            if (resumeAfterMic) { resumeAfterMic = false; controlPhone(MediaCommand.PLAY) }
+        }
+    }
+    private val micFocus = AudioManager.OnAudioFocusChangeListener {}
+
     fun control(c: MediaCommand) = if (!player) controlPhone(c) else when (c) {
         MediaCommand.PLAY -> NowPlaying.play()
         MediaCommand.PAUSE -> NowPlaying.pause()
@@ -277,5 +317,7 @@ class Core(val app: Application) {
         audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, key))
     }
 
-    private companion object { const val RECENT = 5_000L }
+    private companion object { const val RECENT = 5_000L
+        /** Hằng số ẩn; Bluetooth của Android 6 lấy mức này làm âm lượng cuộc gọi. */
+        const val STREAM_BLUETOOTH_SCO = 6 }
 }

@@ -23,11 +23,20 @@
         <LinearLayout style="@style/SettingsCard">
             <TextView style="@style/Heading" android:text="Khi lái xe" android:layout_marginBottom="4dp" />
             <Switch android:id="@+id/set_mic" style="@style/Check" android:text="Nghe và nói cuộc gọi trên điện thoại (tắt: qua loa, mic của xe)" />
-            <LinearLayout android:id="@+id/set_mic_row" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="4dp" android:visibility="gone">
+            <LinearLayout android:id="@+id/set_volume_row" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="4dp">
+                <TextView android:id="@+id/set_volume_down" style="@style/Btn" android:text="Loa −" />
+                <TextView android:id="@+id/set_volume_level" style="@style/T" android:textSize="18sp" android:layout_marginLeft="16dp" android:layout_marginRight="16dp" />
+                <TextView android:id="@+id/set_volume_up" style="@style/Btn" android:text="Loa +" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/set_mic_row" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="4dp">
                 <TextView android:id="@+id/set_mic_down" style="@style/Btn" android:text="Mic −" />
                 <TextView android:id="@+id/set_mic_level" style="@style/T" android:textSize="18sp" android:layout_marginLeft="16dp" android:layout_marginRight="16dp" />
                 <TextView android:id="@+id/set_mic_up" style="@style/Btn" android:text="Mic +" />
             </LinearLayout>
+            <TextView android:id="@+id/set_mic_note" style="@style/T.Dim" android:maxLines="2" android:layout_marginTop="4dp" />
+            <TextView android:id="@+id/set_mic_test" style="@style/Btn" android:text="Thử mic" android:layout_marginTop="8dp" />
+            <ProgressBar android:id="@+id/set_mic_bar" style="?android:attr/progressBarStyleHorizontal" android:progressDrawable="@drawable/bar" android:max="100" android:layout_width="match_parent" android:layout_height="8dp" android:minHeight="8dp" android:layout_marginTop="10dp" android:visibility="gone" />
+            <TextView android:id="@+id/set_mic_result" style="@style/T" android:textSize="18sp" android:maxLines="3" android:layout_marginTop="8dp" android:layout_marginBottom="8dp" android:visibility="gone" />
             <Switch android:id="@+id/set_eq" style="@style/Check" android:text="Chỉnh EQ cả nhạc Bluetooth (tắt nếu nhạc bị ù)" />
             <Switch android:id="@+id/set_voice" style="@style/Check" android:text="Đọc chỉ dẫn đường" />
             <Switch android:id="@+id/set_boot" style="@style/Check" android:text="Tự mở khi nổ máy" />

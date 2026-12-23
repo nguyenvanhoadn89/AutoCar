@@ -174,6 +174,7 @@ class MainActivity : Activity(), EmbedPlayer.Host {
 
     override fun onStop() {
         visible = false
+        micTest?.stop()
         map.onPause()
         car.unobserve(refresh)
         car.trackLocation(false)
@@ -189,7 +190,9 @@ class MainActivity : Activity(), EmbedPlayer.Host {
 
     override fun onDestroy() { updates.stop(); embed?.close(); embed = null; super.onDestroy() }
 
-    override fun onRequestPermissionsResult(r: Int, p: Array<out String>, g: IntArray) { car.trackLocation(true); youtube?.onRequestPermissionsResult(r, g); music.onPermission(r) }
+    override fun onRequestPermissionsResult(r: Int, p: Array<out String>, g: IntArray) {
+        if (r == REQUEST_MIC) { if (granted(Manifest.permission.RECORD_AUDIO)) testMic() else toast("Cần quyền ghi âm để thử mic"); return }
+        car.trackLocation(true); youtube?.onRequestPermissionsResult(r, g); music.onPermission(r) }
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(request: Int, result: Int, data: Intent?) = SettingsPanel.onActivityResult(this, request, result, data)
@@ -368,25 +371,55 @@ class MainActivity : Activity(), EmbedPlayer.Host {
         })
         click(R.id.call_answer) { if (!car.phone.answer()) toast("Không gửi được lệnh, hãy nghe máy trên điện thoại") }
         click(R.id.call_end) { if (!car.phone.hangUp()) toast("Không gửi được lệnh, hãy tắt máy trên điện thoại") }
+        for (id in intArrayOf(R.id.call_volume_down, R.id.set_volume_down)) click(id) { car.callVolume(false) }
+        for (id in intArrayOf(R.id.call_volume_up, R.id.set_volume_up)) click(id) { car.callVolume(true) }
         click(R.id.call_hide) { hiddenCall = true; renderCall() }
     }
 
     /** Nút tăng, giảm mic của xe: ở màn hình cuộc gọi và trong Cài đặt. */
     private fun setupMic() {
         fun step(by: Int) {
-            val m = car.mic ?: return
-            val now = m.level ?: return
+            val m = car.mic ?: return toast("Đầu xe không cho app chỉnh mức mic")
+            val now = m.level ?: return toast("Đầu xe không cho app chỉnh mức mic")
             if (!m.set(now + by)) toast("Đầu xe không nhận mức mic mới")
             renderMic()
         }
         for (id in intArrayOf(R.id.call_mic_up, R.id.set_mic_up)) click(id) { step(MicGain.STEP) }
         for (id in intArrayOf(R.id.call_mic_down, R.id.set_mic_down)) click(id) { step(-MicGain.STEP) }
+        click(R.id.set_mic_test) {
+            if (micTest != null) micTest?.stop()
+            else if (granted(Manifest.permission.RECORD_AUDIO)) testMic()
+            else requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_MIC)
+        }
+    }
+
+    private var micTest: MicTest? = null
+
+    private fun testMic() {
+        if (micTest != null) return
+        if (car.phone.call.state != CallState.IDLE) return toast("Đang có cuộc gọi, hãy thử lại sau")
+        car.micTest(true)
+        text(R.id.set_mic_test, "Dừng thử mic"); show(R.id.set_mic_bar, true)
+        micTest = MicTest { s ->
+            text(R.id.set_mic_result, s.text); show(R.id.set_mic_result, true)
+            v<ProgressBar>(R.id.set_mic_bar).progress = s.level
+            if (s.done) { micTest = null; car.micTest(false); text(R.id.set_mic_test, "Thử mic") }
+        }.also { it.start() }
+    }
+
+    private fun renderVolumeKeys(calling: Boolean) {
+        volumeControlStream = if (calling) AudioManager.STREAM_VOICE_CALL else AudioManager.STREAM_MUSIC
+        show(R.id.call_volume_row, !car.phoneMic); show(R.id.set_volume_row, !car.phoneMic)
+        val steps = car.pendingCallVolume
+        text(R.id.set_volume_level, if (steps == 0) "Loa cuộc gọi" else "Cuộc gọi tới: ${if (steps > 0) "tăng" else "giảm"} ${kotlin.math.abs(steps)} nấc")
     }
 
     private fun renderMic() {
-        val level = car.mic?.level?.takeIf { !car.phoneMic }
-        show(R.id.call_mic_row, level != null); show(R.id.set_mic_row, level != null)
-        for (id in intArrayOf(R.id.call_mic_level, R.id.set_mic_level)) text(id, "Mic của xe: ${level ?: 0}/${MicGain.MAX}")
+        val level = car.mic?.level
+        show(R.id.call_mic_row, level != null && !car.phoneMic)
+        for (id in intArrayOf(R.id.call_mic_level, R.id.set_mic_level)) text(id, if (level != null) "Mic của xe: $level/${MicGain.MAX}" else "Mic của xe")
+        val note = if (level == null) "Đầu xe không cho app chỉnh mức mic." else if (car.phoneMic) "Đang nghe và nói trên điện thoại nên mức này chưa có tác dụng." else ""
+        text(R.id.set_mic_note, note); show(R.id.set_mic_note, note.isNotEmpty())
     }
 
     private fun press(k: Char) { if (number.length < 20) { number += k; text(R.id.number, number) } }
@@ -426,6 +459,7 @@ class MainActivity : Activity(), EmbedPlayer.Host {
 
     private fun renderCall() {
         val c = car.phone.call
+        renderVolumeKeys(c.state != CallState.IDLE)
         if (c.state == CallState.IDLE) { hiddenCall = false; show(R.id.call, false); return }
         show(R.id.call, !hiddenCall)
         val ringing = c.state == CallState.RINGING
@@ -526,6 +560,7 @@ class MainActivity : Activity(), EmbedPlayer.Host {
     }
 
     companion object {
+        private const val REQUEST_MIC = 41
         @Volatile var visible = false
         /** Trình phát nhúng đang chạy lúc màn hình được tạo lại để đổi ngày/đêm. */
         private var resumeEmbed = false
