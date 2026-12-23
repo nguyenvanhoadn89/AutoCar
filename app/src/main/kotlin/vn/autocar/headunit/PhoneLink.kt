@@ -63,7 +63,23 @@ class PhoneLink(private val context: Context, private val usePhoneMic: () -> Boo
     private fun devices(profile: Int): List<BluetoothDevice> =
         try { proxies[profile]?.connectedDevices ?: emptyList() } catch (e: RuntimeException) { emptyList() }
 
+    private var running = false
+
+    /** Nhả hoàn toàn Bluetooth cho app gốc của xe. */
+    fun stop() {
+        if (!running) return
+        running = false
+        context.unregisterReceiver(receiver)
+        handler.removeCallbacks(askForVoice)
+        for ((profile, proxy) in proxies) try { adapter?.closeProfileProxy(profile, proxy) } catch (e: RuntimeException) {}
+        proxies.clear()
+        media = null; endCalls()
+        note("nhường Bluetooth cho app gốc")
+    }
+
     fun start() {
+        if (running) return
+        running = true
         val f = IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED)
         for (a in arrayOf(SINK_STATE, SINK_PLAYING, TRACK_EVENT, HFP_STATE, HFP_AUDIO, HFP_CALL, HFP_EVENT)) f.addAction(a)
         context.registerReceiver(receiver, f)
@@ -74,7 +90,11 @@ class PhoneLink(private val context: Context, private val usePhoneMic: () -> Boo
         val a = adapter ?: return
         for (p in intArrayOf(A2DP_SINK, AVRCP, HEADSET_CLIENT)) if (p !in proxies) try {
             a.getProfileProxy(context, object : BluetoothProfile.ServiceListener {
-                override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) { proxies[profile] = proxy; changed() }
+                override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
+                    // Vừa nhường Bluetooth cho app gốc trong lúc đang chờ nối
+                    if (!running) { a.closeProfileProxy(profile, proxy); return }
+                    proxies[profile] = proxy; changed()
+                }
                 override fun onServiceDisconnected(profile: Int) { proxies.remove(profile); changed() }
             }, p)
         } catch (e: RuntimeException) {} // firmware không có profile này

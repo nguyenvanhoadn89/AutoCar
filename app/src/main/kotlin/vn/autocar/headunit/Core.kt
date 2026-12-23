@@ -79,7 +79,11 @@ class BootReceiver : BroadcastReceiver() {
 /** Trạng thái chung của xe. Mọi thuộc tính chỉ đọc/ghi trên luồng chính. */
 class Core(val app: Application) {
     val prefs: SharedPreferences = app.getSharedPreferences("car", Context.MODE_PRIVATE)
-    val eq = EqEngine(app) { systemEq }
+    val carBluetooth = CarBluetooth(app)
+    /** Để app gốc của xe lo nhạc và cuộc gọi; AutoCar không đụng tới Bluetooth, phím media hay EQ hệ thống. */
+    var nativeBt = prefs.getBoolean("bt_native", carBluetooth.app != null)
+        set(v) { field = v; prefs.edit().putBoolean("bt_native", v).apply(); if (started) { useBluetooth(); eq.refresh(); changed() } }
+    val eq = EqEngine(app) { systemEq && !nativeBt }
     /** Áp EQ lên đầu ra chung của Android, gồm nhạc Bluetooth. Mặc định tắt vì có đầu xe bị ù khi gắn hiệu ứng vào đây. */
     var systemEq: Boolean get() = prefs.getBoolean("system_eq", false); set(v) { prefs.edit().putBoolean("system_eq", v).apply(); eq.refresh() }
     val music = MusicLibrary(app)
@@ -160,8 +164,22 @@ class Core(val app: Application) {
         if (started) return
         started = true
         attempt("EQ") { eq.refresh() }
-        attempt("Bluetooth") { phone.start() }
+        useBluetooth()
         attempt("Giọng đọc") { nav.prepareVoice() }
+        NowPlaying.setListener(::changed)
+        changed()
+        handler.post(watchSound)
+    }
+
+    private fun useBluetooth() {
+        if (nativeBt) {
+            attempt("Bluetooth") { phone.stop() }
+            session?.release(); session = null
+            handler.removeCallbacks(resumePhoneMusic); resumePhone = false
+            return
+        }
+        attempt("Bluetooth") { phone.start() }
+        if (session != null) return
         // Phím trên vô lăng gửi mã phím media tới phiên đang hoạt động; chuyển tiếp sang điện thoại.
         @Suppress("DEPRECATION")
         attempt("Phím vô lăng") { session = MediaSession(app, "AutoCar").apply {
@@ -173,9 +191,6 @@ class Core(val app: Application) {
                 override fun onSkipToPrevious() = controlPhone(MediaCommand.PREV)
             })
         } }
-        NowPlaying.setListener(::changed)
-        changed()
-        handler.post(watchSound)
     }
 
     fun observe(l: () -> Unit) { listeners += l; l() }

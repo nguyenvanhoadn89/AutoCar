@@ -271,6 +271,39 @@ class Android6Test {
         assertTrue(rooted.contains("root: true") && rooted.contains("kết quả dumpsys audio"))
     }
 
+    /** Đầu xe có app Bluetooth riêng: AutoCar không đụng tới Bluetooth, chỉ mở app đó. */
+    @Test fun leavesBluetoothToTheCarsOwnApp() {
+        val pm = shadowOf(app.packageManager)
+        val bt = ComponentName("com.ts.bt", "com.ts.bt.Main")
+        pm.installPackage(android.content.pm.PackageInfo().apply {
+            packageName = bt.packageName
+            applicationInfo = android.content.pm.ApplicationInfo().apply { packageName = bt.packageName; flags = android.content.pm.ApplicationInfo.FLAG_SYSTEM }
+        })
+        pm.addActivityIfNotPresent(bt)
+        pm.addIntentFilterForActivity(bt, android.content.IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
+        val playing = Intent(PhoneLink.SINK_PLAYING).putExtra(android.bluetooth.BluetoothProfile.EXTRA_STATE, 10)
+        val core = app.core
+        fun session() = org.robolectric.util.ReflectionHelpers.getField<Any?>(core, "session")
+        core.start(); idle()
+        assertTrue("tự bật khi có app gốc", core.nativeBt)
+        app.sendBroadcast(playing); idle()
+        assertNull(core.phone.media); assertNull(session()); assertFalse(core.phone.canControl)
+
+        val c = Robolectric.buildActivity(MainActivity::class.java).setup(); val a = c.get(); idle()
+        for (id in listOf(R.id.tab_phone, R.id.home_play)) {
+            while (shadowOf(app).nextStartedActivity != null) {}
+            a.findViewById<View>(id).performClick()
+            assertEquals(bt, shadowOf(app).nextStartedActivity.component)
+        }
+        assertTrue(a.text(R.id.set_native_app).contains("Đổi"))
+
+        core.nativeBt = false; app.sendBroadcast(playing); idle()
+        assertTrue(core.phone.media!!.playing); assertNotNull(session())
+        core.nativeBt = true; app.sendBroadcast(playing); idle()
+        assertNull(core.phone.media); assertNull(session())
+        c.pause().stop().destroy()
+    }
+
     @Test fun nightStartsAt18() {
         fun at(h: Int, m: Int) = app.core.night(java.util.Calendar.getInstance().apply { set(2026, 5, 21, h, m, 0) }.timeInMillis)
         assertTrue(at(5, 59)); assertFalse(at(6, 0)); assertFalse(at(17, 59)); assertTrue(at(18, 0))
