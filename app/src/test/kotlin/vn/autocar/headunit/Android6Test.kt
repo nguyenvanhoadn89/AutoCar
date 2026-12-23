@@ -160,6 +160,15 @@ class Android6Test {
         assertEquals(2, markers.size); assertEquals(21.0278, markers.last().position.latitude, 0.0001)
     }
 
+    /** Tệp WAV im lặng 10 phút: tệp không có thật làm trình phát báo lỗi và dừng vào lúc không đoán trước được. */
+    private fun silence(name: String) = java.io.File(app.cacheDir, name).apply {
+        val size = 8_000 * 2 * 600
+        val head = java.nio.ByteBuffer.allocate(44).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        head.put("RIFF".toByteArray()).putInt(36 + size).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(1)
+            .putInt(8_000).putInt(16_000).putShort(2).putShort(16).put("data".toByteArray()).putInt(size)
+        java.io.RandomAccessFile(this, "rw").use { it.write(head.array()); it.setLength(44L + size) }
+    }
+
     /** Tab YouTube dùng Material và Media3 trong Activity thường, trên Android 6. */
     @Test fun youtubeTabPlaysAndYieldsToCalls() {
         shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.READ_CONTACTS)
@@ -184,7 +193,7 @@ class Android6Test {
         assertFalse(NowPlaying.isPlaying())
 
         // Nhạc trong ổ đĩa phát bằng cùng trình phát, chọn theo thư mục
-        val songs = listOf("một", "hai").map { Track("file:///storage/usb/Bolero/$it.mp3", it, "", "", 60) }
+        val songs = listOf("một", "hai").mapIndexed { i, name -> Track(silence("bolero$i.wav").toURI().toString().replace("file:/", "file:///"), name, "", "", 600) }
         a.open(R.id.page_music); idle()
         app.core.music.folders = listOf(MusicFolder("/storage/usb/Bolero", "Bolero", "usb", songs))
         app.core.music.listener!!.invoke(); idle()
@@ -202,7 +211,19 @@ class Android6Test {
         fun mode(m: Int) { audio.mode = m; shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(3)) }
         mode(android.media.AudioManager.MODE_IN_CALL); assertFalse(NowPlaying.isPlaying())
         mode(android.media.AudioManager.MODE_NORMAL); assertTrue(NowPlaying.isPlaying())
-        NowPlaying.pause(); idle()
+
+        // Khóa màn hình điện thoại: tiếng "tách" mở kênh nhạc vài giây, không được coi là điện thoại phát nhạc
+        fun stream(on: Boolean) { app.sendBroadcast(Intent(PhoneLink.SINK_PLAYING).putExtra(android.bluetooth.BluetoothProfile.EXTRA_STATE, if (on) 10 else 11)); idle() }
+        fun onPhone() = app.core.phone.media?.playing == true
+        stream(true); assertFalse(onPhone()); assertTrue(NowPlaying.isPlaying()); assertTrue(app.core.player)
+        stream(false); assertFalse(onPhone())
+        // Điện thoại báo rõ là đang phát thì mới chuyển
+        val event = Intent(PhoneLink.TS_EVENT).putExtra("${PhoneLink.TS_NS}.extra.EVENTID", 1.toByte())
+        stream(true); app.sendBroadcast(Intent(event).putExtra("${PhoneLink.TS_NS}.extra.PARAM", 2L)); idle(); assertFalse(onPhone())
+        app.sendBroadcast(Intent(event).putExtra("${PhoneLink.TS_NS}.extra.PARAM", 1L)); idle(); assertTrue(onPhone())
+        stream(false); stream(true); assertFalse("lần xác nhận trước không dùng lại", onPhone())
+        NowPlaying.pause(); idle(); assertTrue("dừng nhạc trong app thì nghe điện thoại", onPhone())
+        stream(false)
 
         // Điện thoại phát nhạc thì Trang chính quay về nhạc của điện thoại
         app.sendBroadcast(Intent(PhoneLink.SINK_PLAYING).putExtra(android.bluetooth.BluetoothProfile.EXTRA_STATE, 10)); idle()

@@ -31,7 +31,7 @@ data class Call(val state: CallState, val number: String)
  */
 @Suppress("DEPRECATION")
 @SuppressLint("MissingPermission") // targetSdk 28: quyền BLUETOOTH được cấp khi cài
-class PhoneLink(private val context: Context, private val usePhoneMic: () -> Boolean, private val changed: () -> Unit) {
+class PhoneLink(private val context: Context, private val usePhoneMic: () -> Boolean, private val inAppPlaying: () -> Boolean, private val changed: () -> Unit) {
     private val adapter: BluetoothAdapter? = BluetoothAdapter.getDefaultAdapter()
     private val proxies = HashMap<Int, BluetoothProfile>()
 
@@ -65,7 +65,7 @@ class PhoneLink(private val context: Context, private val usePhoneMic: () -> Boo
 
     fun start() {
         val f = IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED)
-        for (a in arrayOf(SINK_STATE, SINK_PLAYING, TRACK_EVENT, HFP_STATE, HFP_AUDIO, HFP_CALL, HFP_EVENT, TS_TRACK, TS_STATUS)) f.addAction(a)
+        for (a in arrayOf(SINK_STATE, SINK_PLAYING, TRACK_EVENT, HFP_STATE, HFP_AUDIO, HFP_CALL, HFP_EVENT, TS_TRACK, TS_STATUS, TS_EVENT)) f.addAction(a)
         context.registerReceiver(receiver, f)
         bind()
     }
@@ -132,6 +132,7 @@ class PhoneLink(private val context: Context, private val usePhoneMic: () -> Boo
     private fun tsStatus(i: Intent) {
         val state = i.getByteExtra("$TS_NS.extra.PLAY_STATUS", -1).toInt()
         if (state !in 0..2) return // đang tua hoặc lỗi
+        confirm(state == 1)
         val length = i.getIntExtra("$TS_NS.extra.SONG_LENGTH", -1).toLong()
         val position = i.getIntExtra("$TS_NS.extra.SONG_POSITION", -1).toLong()
         val old = media ?: Media("", "", "", false, 0, 0)
@@ -143,6 +144,34 @@ class PhoneLink(private val context: Context, private val usePhoneMic: () -> Boo
     private fun playing(on: Boolean) {
         media = (media ?: Media("", "", "", false, 0, 0)).copy(playing = on, positionMs = positionMs)
         mediaAt = SystemClock.elapsedRealtime()
+    }
+
+    /** Kênh nhạc Bluetooth đang mở. Chưa chắc là nhạc: tiếng khóa màn hình, bàn phím, thông báo của điện thoại cũng mở kênh vài giây. */
+    private var streamOpen = false
+    /** Điện thoại tự báo đang phát hay dừng (AVRCP) từ lúc mở kênh; null = chưa báo. */
+    private var confirmed: Boolean? = null
+
+    private fun confirm(on: Boolean) {
+        if (confirmed != on) note(if (on) "điện thoại báo: đang phát" else "điện thoại báo: không phát")
+        confirmed = on
+    }
+
+    private fun stream(open: Boolean) {
+        streamOpen = open
+        note(if (open) "nhạc: phát" else "nhạc: dừng")
+        if (!open) { confirmed = null; playing(false) }
+        else if (confirmed == true || !inAppPlaying()) playing(true)
+        else note("app đang phát nhạc nên bỏ qua, có thể chỉ là tiếng khóa máy")
+    }
+
+    /** Nhạc trong app đã dừng mà kênh vẫn mở: coi như điện thoại đang phát. */
+    fun settle() { if (streamOpen && confirmed == null && media?.playing != true && !inAppPlaying()) playing(true) }
+
+    /** Thông báo AVRCP của đầu xe TS: sự kiện 1 là đổi trạng thái phát, giá trị 1 là đang phát. */
+    private fun tsEvent(i: Intent) {
+        if (i.getByteExtra("$TS_NS.extra.EVENTID", 0).toInt() != 1 || i.getLongExtra("$TS_NS.extra.PARAM", -1) != 1L) return
+        confirm(true)
+        if (media?.playing != true) playing(true)
     }
 
     // --- Cuộc gọi ---
@@ -194,9 +223,9 @@ class PhoneLink(private val context: Context, private val usePhoneMic: () -> Boo
             val state = i.getIntExtra(BluetoothProfile.EXTRA_STATE, 0)
             when (i.action) {
                 BluetoothAdapter.ACTION_STATE_CHANGED ->
-                    if (i.getIntExtra(BluetoothAdapter.EXTRA_STATE, 0) == BluetoothAdapter.STATE_ON) bind() else { media = null; endCalls() }
-                SINK_STATE -> { note("kênh nhạc: kết nối $state"); if (state == BluetoothProfile.STATE_DISCONNECTED) media = null }
-                SINK_PLAYING -> { note(if (state == 10) "nhạc: phát" else "nhạc: dừng"); playing(state == 10) } // STATE_PLAYING
+                    if (i.getIntExtra(BluetoothAdapter.EXTRA_STATE, 0) == BluetoothAdapter.STATE_ON) bind() else { media = null; streamOpen = false; confirmed = null; endCalls() }
+                SINK_STATE -> { note("kênh nhạc: kết nối $state"); if (state == BluetoothProfile.STATE_DISCONNECTED) { media = null; streamOpen = false; confirmed = null } }
+                SINK_PLAYING -> stream(state == 10) // STATE_PLAYING
                 HFP_STATE -> if (state == BluetoothProfile.STATE_DISCONNECTED) endCalls()
                 HFP_AUDIO -> { voice = state; note("kênh thoại: $state"); if (state != 0) applyCallPolicy() }
                 HFP_CALL -> callChanged(i)
@@ -207,6 +236,7 @@ class PhoneLink(private val context: Context, private val usePhoneMic: () -> Boo
                 TRACK_EVENT -> track(i)
                 TS_TRACK -> tsTrack(i)
                 TS_STATUS -> tsStatus(i)
+                TS_EVENT -> tsEvent(i)
             }
             changed()
         }
@@ -226,6 +256,7 @@ class PhoneLink(private val context: Context, private val usePhoneMic: () -> Boo
         const val TS_NS = "com.autochips.bluetooth.avrcpct.profile"
         const val TS_TRACK = "$TS_NS.action.GET_ELEMENT_ATTRIBUTES"
         const val TS_STATUS = "$TS_NS.action.GET_PLAYER_STATUS"
+        const val TS_EVENT = "$TS_NS.action.ACTION_EVENT_NOTIFICATION_CHANGED"
         const val SINK_STATE = "android.bluetooth.a2dp-sink.profile.action.CONNECTION_STATE_CHANGED"
         const val SINK_PLAYING = "android.bluetooth.a2dp-sink.profile.action.PLAYING_STATE_CHANGED"
         const val HFP_STATE = "$HFP_NS.profile.action.CONNECTION_STATE_CHANGED"

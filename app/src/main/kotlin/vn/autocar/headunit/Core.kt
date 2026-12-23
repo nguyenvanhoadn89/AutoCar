@@ -84,7 +84,7 @@ class Core(val app: Application) {
     /** Áp EQ lên đầu ra chung của Android, gồm nhạc Bluetooth. Mặc định tắt vì có đầu xe bị ù khi gắn hiệu ứng vào đây. */
     var systemEq: Boolean get() = prefs.getBoolean("system_eq", false); set(v) { prefs.edit().putBoolean("system_eq", v).apply(); eq.refresh() }
     val music = MusicLibrary(app)
-    val phone = PhoneLink(app, { phoneMic }, ::changed)
+    val phone = PhoneLink(app, { phoneMic }, NowPlaying::isPlaying, ::changed)
     /** Chỉ đầu xe TS: vị trí của mức mic trong bảng tham số lấy từ mã của hãng này. */
     val mic: MicGain? = if (tsCar) MicGain(prefs) else null
     /** Mã TLS gốc chỉ nạp ở lần dùng mạng đầu tiên. */
@@ -205,6 +205,8 @@ class Core(val app: Application) {
 
     private fun switchSource() {
         val now = SystemClock.elapsedRealtime()
+        val busy = phone.call.state != CallState.IDLE || audioCall
+        if (!busy && !inCall) phone.settle()
         val playing = NowPlaying.isPlaying()
         val onPhone = phone.media?.playing == true
         val started = playing && !playerPlaying
@@ -214,7 +216,6 @@ class Core(val app: Application) {
         playerPlaying = playing
         phonePlaying = onPhone
 
-        val busy = phone.call.state != CallState.IDLE || audioCall
         val callStarted = busy && !inCall
         val callEnded = !busy && inCall
         if (callStarted) attempt("Mic") { mic?.restore() }
