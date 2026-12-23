@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
+import android.os.Handler;
 
 import androidx.annotation.Nullable;
 import androidx.media3.common.AudioAttributes;
@@ -17,14 +18,18 @@ import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.FileDataSource;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.Renderer;
 import androidx.media3.exoplayer.audio.AudioSink;
 import androidx.media3.exoplayer.audio.DefaultAudioSink;
 import androidx.media3.exoplayer.drm.DrmSessionManagerProvider;
 import androidx.media3.exoplayer.hls.HlsMediaSource;
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector;
 import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.exoplayer.source.MergingMediaSource;
 import androidx.media3.exoplayer.source.ProgressiveMediaSource;
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy;
+import androidx.media3.exoplayer.video.MediaCodecVideoRenderer;
+import androidx.media3.exoplayer.video.VideoRendererEventListener;
 import androidx.media3.session.MediaSession;
 import androidx.media3.session.MediaSessionService;
 
@@ -226,10 +231,21 @@ public final class PlayerService extends MediaSessionService {
         }
     }
 
-    /** Chèn bộ EQ vào đường ra âm thanh. */
-    private static final class EqRenderersFactory extends DefaultRenderersFactory {
+    /** Chèn bộ EQ vào đường ra âm thanh và dùng {@link SafeVideoRenderer} cho hình. */
+    static final class EqRenderersFactory extends DefaultRenderersFactory {
         EqRenderersFactory(Context context) {
             super(context);
+        }
+
+        @Override
+        protected void buildVideoRenderers(Context context, int extensionMode, MediaCodecSelector selector,
+                boolean fallback, Handler handler, VideoRendererEventListener listener, long joiningMs,
+                ArrayList<Renderer> out) {
+            out.add(new SafeVideoRenderer(new MediaCodecVideoRenderer.Builder(context)
+                    .setCodecAdapterFactory(getCodecAdapterFactory()).setMediaCodecSelector(selector)
+                    .setAllowedJoiningTimeMs(joiningMs).setEnableDecoderFallback(fallback)
+                    .setEventHandler(handler).setEventListener(listener)
+                    .setMaxDroppedFramesToNotify(MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY)));
         }
 
         @Override

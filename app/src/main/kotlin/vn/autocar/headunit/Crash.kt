@@ -11,6 +11,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.nhaceq.app.Diag
 import kotlin.system.exitProcess
 
 /**
@@ -28,6 +29,7 @@ object Crash {
     fun install(c: Context) = Thread.setDefaultUncaughtExceptionHandler { _, e ->
         Log.e("AutoCar", "Lỗi không xử lý", e)
         try {
+            Diag.note("app lỗi", e)
             c.startActivity(Intent(c, CrashActivity::class.java).putExtra(EXTRA, report(e))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         } finally { Process.killProcess(Process.myPid()); exitProcess(10) }

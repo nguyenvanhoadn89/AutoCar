@@ -231,6 +231,53 @@ public class Android6Test {
         assertEquals(AppScreens.EQ, shadowOf(player).getNextStartedActivity().getStringExtra(AppScreens.EXTRA));
     }
 
+    /** Bấm Back khi đang xem video: hình phải tắt ngay trong onPause, trước khi khung hình bị gỡ. */
+    @Test
+    public void backFromFullscreenStopsPictureFirstAndKeepsPlaying() throws Exception {
+        Player player = service.get().onGetSession(null).getPlayer();
+        player.setMediaItem(new Track("id1", "Bài một", "", "", 100).toMediaItem().buildUpon()
+                .setUri(YoutubeDataSource.uriFor("id1")).build());
+        player.setPlayWhenReady(true);
+        ActivityController<VideoActivity> screen = Robolectric.buildActivity(VideoActivity.class).setup();
+        waitFor(() -> screen.get().controller != null);
+        assertFalse(videoDisabled(player));
+        screen.get().getOnBackPressedDispatcher().onBackPressed();
+        assertTrue(screen.get().isFinishing());
+        screen.pause();
+        assertTrue(videoDisabled(player));
+        assertNull(screen.get().<androidx.media3.ui.PlayerView>findViewById(R.id.video).getPlayer());
+        screen.stop().destroy();
+        shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertTrue(player.getPlayWhenReady());
+        assertEquals(1, player.getMediaItemCount());
+    }
+
+    /** Android 6: không bao giờ chuyển bộ giải mã đang chạy sang khung hình khác. */
+    @Test
+    public void decoderIsClosedInsteadOfSwitchingSurface() {
+        java.util.ArrayList<androidx.media3.exoplayer.Renderer> out = new java.util.ArrayList<>();
+        new PlayerService.EqRenderersFactory(service.get()).buildVideoRenderers(service.get(), 0,
+                androidx.media3.exoplayer.mediacodec.MediaCodecSelector.DEFAULT, false,
+                new android.os.Handler(android.os.Looper.getMainLooper()),
+                new androidx.media3.exoplayer.video.VideoRendererEventListener() { }, 5000, out);
+        assertEquals(1, out.size());
+        SafeVideoRenderer renderer = (SafeVideoRenderer) out.get(0);
+        assertTrue(renderer.codecNeedsSetOutputSurfaceWorkaround("OMX.MTK.VIDEO.DECODER.AVC"));
+        assertFalse(renderer.shouldUsePlaceholderSurface(null));
+    }
+
+    @Test
+    public void diagSurvivesASuddenDeath() throws Exception {
+        java.io.File file = new java.io.File(ApplicationProvider.<Application>getApplicationContext().getFilesDir(), "diag-test.txt");
+        Diag.keep(file);
+        Diag.note("rời video: tắt hình");
+        Diag.keep(file); // như khi app mở lại
+        java.util.List<String> lines = Diag.lines();
+        assertEquals(2, lines.size());
+        assertTrue(lines.get(0).endsWith("rời video: tắt hình"));
+        assertTrue(lines.get(1).endsWith("— app mở lại —"));
+    }
+
     @Test
     public void settingsPanelFitsInAPlainActivity() {
         host = Robolectric.buildActivity(Activity.class).setup().get();

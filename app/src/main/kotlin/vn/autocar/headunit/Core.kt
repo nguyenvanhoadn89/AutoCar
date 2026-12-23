@@ -30,12 +30,13 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.KeyEvent
 import com.nhaceq.app.NowPlaying
+import com.nhaceq.app.Diag
 import com.nhaceq.app.YoutubePage
 import java.util.Calendar
 
 class CarApp : Application() {
     /** Tạo khi cần: tiến trình báo lỗi không được đụng tới nó. */
-    val core by lazy { Core(this) }
+    val core by lazy { Diag.keep(filesDir.resolve("diag.txt")); Core(this) }
     override fun onCreate() {
         super.onCreate()
         Crash.install(this)

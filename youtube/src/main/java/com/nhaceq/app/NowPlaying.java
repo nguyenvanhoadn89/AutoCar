@@ -58,6 +58,17 @@ public final class NowPlaying {
         }
     }
 
+    /**
+     * Bật hoặc tắt phần hình. Ghi thẳng vào trình phát: lệnh qua MediaController tới sau lúc khung hình đã bị gỡ,
+     * bộ giải mã còn chạy mà mất khung hình.
+     */
+    static void showVideo(boolean show) {
+        if (player != null) {
+            player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, !show).build());
+        }
+    }
+
     /** Tiếng đi thẳng ra Android nên phải chỉnh bằng EQ hệ thống, không phải EQ trong trình phát. */
     public static boolean usesSystemEq() {
         return embed != null;

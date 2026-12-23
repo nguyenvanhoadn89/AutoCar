@@ -11,3 +11,4 @@ oauth.properties
 *.apk
 *.aab
 .claude/
+.DS_Store

@@ -4,7 +4,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.OptIn;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.media3.common.C;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.session.MediaController;
 import androidx.media3.ui.PlayerView;
@@ -61,8 +60,10 @@ public abstract class PlayerScreen extends AppCompatActivity {
         // Nhả khung hình ở onPause để màn hình kế tiếp nhận được ngay, không giành nhau
         resumed = false;
         if (videoView() != null) {
+            Diag.note("rời video: tắt hình");
+            NowPlaying.showVideo(false); // đóng bộ giải mã trước, rồi mới gỡ khung hình
             videoView().setPlayer(null);
-            setVideoEnabled(false);
+            Diag.note("rời video: xong");
         }
         super.onPause();
     }
@@ -70,14 +71,8 @@ public abstract class PlayerScreen extends AppCompatActivity {
     private void attachVideo() {
         if (resumed && controller != null && videoView() != null) {
             videoView().setPlayer(controller);
-            setVideoEnabled(true);
-        }
-    }
-
-    private void setVideoEnabled(boolean enabled) {
-        if (controller != null) {
-            controller.setTrackSelectionParameters(controller.getTrackSelectionParameters()
-                    .buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, !enabled).build());
+            NowPlaying.showVideo(true);
+            Diag.note("mở video");
         }
     }
 
