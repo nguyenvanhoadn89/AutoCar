@@ -304,6 +304,24 @@ class Android6Test {
         c.pause().stop().destroy()
     }
 
+    @Test fun exportsCarBluetoothSoftware() {
+        val root = java.nio.file.Files.createTempDirectory("system").toFile()
+        fun file(path: String, text: String) = java.io.File(root, path).apply { parentFile!!.mkdirs(); writeText(text) }
+        file("app/Bt/oat/arm64/Bt.odex", "mã bt"); file("lib64/hw/bluetooth.default.so", "so"); file("lib64/libc.so", "bỏ"); file("build.prop", "ro")
+        fun install(name: String, apk: java.io.File, system: Boolean) = shadowOf(app.packageManager).installPackage(android.content.pm.PackageInfo().apply {
+            packageName = name
+            applicationInfo = android.content.pm.ApplicationInfo().apply { packageName = name; sourceDir = apk.path; flags = if (system) android.content.pm.ApplicationInfo.FLAG_SYSTEM else 0 }
+        })
+        install("com.car.bluetouch", file("app/Bt/Bt.apk", "apk bt"), true)
+        install("com.car.mcu", file("app/Mcu/Mcu.apk", "apk mcu"), true)
+        install("com.user.game", file("data/Game.apk", "riêng"), false)
+        val zip = java.util.zip.ZipFile(Firmware.export(app, "com.car.bluetouch", root))
+        val names = zip.entries().toList().map { it.name.substringAfterLast("/") }
+        assertTrue("$names", names.containsAll(listOf("Bt.apk", "Bt.odex", "Mcu.apk", "bluetooth.default.so", "build.prop", "danh-sach.txt")))
+        assertFalse(names.contains("Game.apk") || names.contains("libc.so"))
+        zip.close(); root.deleteRecursively()
+    }
+
     @Test fun nightStartsAt18() {
         fun at(h: Int, m: Int) = app.core.night(java.util.Calendar.getInstance().apply { set(2026, 5, 21, h, m, 0) }.timeInMillis)
         assertTrue(at(5, 59)); assertFalse(at(6, 0)); assertFalse(at(17, 59)); assertTrue(at(18, 0))

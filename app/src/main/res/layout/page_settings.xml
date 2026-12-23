@@ -36,6 +36,7 @@
         <LinearLayout style="@style/SettingsCard">
             <TextView style="@style/Heading" android:text="Kiểm tra đầu xe" />
             <TextView android:id="@+id/set_report" style="@style/Btn" android:text="Ghi nhật ký ra tệp" android:layout_marginTop="8dp" android:layout_marginBottom="8dp" />
+            <TextView android:id="@+id/set_firmware" style="@style/Btn" android:text="Chép phần Bluetooth của xe ra tệp" android:layout_marginBottom="8dp" />
             <TextView android:id="@+id/set_report_path" style="@style/T.Dim" android:maxLines="3" android:layout_marginBottom="8dp" android:visibility="gone" />
             <TextView android:id="@+id/set_diag" style="@style/T.Dim" android:maxLines="30" android:lineSpacingExtra="5dp" android:layout_marginTop="8dp" />
         </LinearLayout>

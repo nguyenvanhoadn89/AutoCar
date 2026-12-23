@@ -501,16 +501,19 @@ class MainActivity : Activity(), EmbedPlayer.Host {
         click(R.id.set_native_app) { chooseCarBluetooth() }
         bind(R.id.set_mic, car.phoneMic) { car.phoneMic = it }
         bind(R.id.set_eq, car.systemEq) { car.systemEq = it; renderEq() }
-        click(R.id.set_report) {
-            val button = v<TextView>(R.id.set_report)
-            if (!button.isEnabled) return@click
-            button.isEnabled = false; button.text = "Đang ghi…"
-            val status = v<TextView>(R.id.set_diag).text.toString()
-            Thread {
-                val result = try { "Đã ghi: " + Report.write(applicationContext, status).first().path } catch (e: Exception) { "Không ghi được: ${e.message}" }
-                runOnUiThread { if (!isDestroyed) { button.isEnabled = true; button.text = "Ghi nhật ký ra tệp"; text(R.id.set_report_path, result); show(R.id.set_report_path, true) } }
-            }.start()
+        fun save(id: Int, busy: String, run: () -> java.io.File) {
+            val button = v<TextView>(id); val label = button.text
+            click(id) {
+                if (!button.isEnabled) return@click
+                button.isEnabled = false; button.text = busy
+                Thread {
+                    val result = try { "Đã ghi: ${run().path}" } catch (e: Exception) { "Không ghi được: ${e.message}" }
+                    runOnUiThread { if (!isDestroyed) { button.isEnabled = true; button.text = label; text(R.id.set_report_path, result); show(R.id.set_report_path, true) } }
+                }.start()
+            }
         }
+        save(R.id.set_report, "Đang ghi…") { Report.write(applicationContext, v<TextView>(R.id.set_diag).text.toString()).first() }
+        save(R.id.set_firmware, "Đang chép, chờ vài phút…") { Firmware.export(applicationContext, car.carBluetooth.app?.component?.packageName) }
         bind(R.id.set_voice, car.nav.voice) { car.nav.voice = it }
         bind(R.id.set_boot, car.autoStart) { car.autoStart = it }
     }
