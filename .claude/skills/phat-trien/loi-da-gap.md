@@ -1,0 +1,56 @@
+# Lỗi đã gặp và cách xử lý
+
+"Đã xác nhận" nghĩa là người dùng báo đã chạy trên xe. Test đạt không đồng nghĩa với chạy được trên xe.
+
+## App bị văng
+
+| Triệu chứng | Nguyên nhân | Xử lý | Trạng thái |
+|---|---|---|---|
+| Mở app là văng (tới 1.3) | `map.overlays.sortBy`: `CopyOnWriteArrayList` trên Android 6 không sắp xếp được | Thêm, bớt lớp vẽ theo thứ tự, không sắp xếp | Có ảnh màn hình lỗi làm bằng chứng |
+| Xem video toàn màn hình, bấm Back là rớt, không có báo lỗi | Khả năng cao: gỡ khung hình khi bộ giải mã còn chạy, Media3 chuyển nó sang khung hình giả, chip MediaTek đời này lỗi | Tắt hình trước rồi mới gỡ khung hình (`NowPlaying.showVideo`), `SafeVideoRenderer` đóng hẳn bộ giải mã | Đã xác nhận ở 1.3.11; cơ chế chưa có log chứng minh |
+
+Phân biệt: lỗi Java thì `CrashActivity` hiện báo cáo. App biến mất không báo gì thì nghĩ tới tầng chip (video, EQ, EGL) hoặc hết bộ nhớ,
+xem các dòng trước "— app mở lại —" trong Nhật ký (`Diag.keep`).
+
+## YouTube
+
+| Triệu chứng | Nguyên nhân | Xử lý | Trạng thái |
+|---|---|---|---|
+| Có danh sách nhưng bấm phát thì quay vòng | Địa chỉ tải theo khúc bị 403 sau 1 MB đầu ở 11/36 lần đo; trước đó app không có giới hạn chờ | Phát bằng HLS, `Rescue` đổi địa chỉ và cách tải, giới hạn 40 giây | Đã xác nhận trên xe (sửa ở 1.3.10, báo ổn 23/12/2026) |
+| "Sign in to confirm you're not a bot" | YouTube chặn theo IP | Thử lại có nghỉ, sau đó mở trình phát chính thức; không tìm cách lách | |
+| Video chậm, lag | Chip yếu | 360p H.264 mặc định, `SmoothVideo` tự hạ độ nét | |
+
+## Nhạc Bluetooth
+
+| Triệu chứng | Nguyên nhân | Xử lý |
+|---|---|---|
+| Nhạc điện thoại phát 1-2 giây rồi tắt, app gốc của xe thì bình thường | App hãng gửi PAUSE mỗi 3 giây khi đầu xe không ở chế độ nhạc Bluetooth (5) | Broadcast `net.easyconn.a2dp.acquire` (`TsCar`) |
+| Tiếng ù rồi dừng | Chưa chứng minh; nghi hiệu ứng gắn vào session 0 | EQ hệ thống mặc định tắt |
+| Khoá màn hình điện thoại thì YouTube, nhạc ổ đĩa dừng | Tiếng khoá máy mở kênh A2DP, app tưởng là nhạc rồi giành audio focus | Chỉ chuyển nguồn khi AVRCP báo đang phát (`PhoneLink.confirm`, `settle`) |
+| Khoá màn hình thì chính nhạc Bluetooth dừng | Chưa tìm ra | Cần Nhật ký, tên app nhạc và so với app gốc |
+
+## Cuộc gọi
+
+- Loa xe với mic điện thoại cùng lúc: HFP không cho phép, đừng thử lại. Gợi ý đường khác là dây AUX.
+- Mic xe nhỏ hoặc không thu: `MicGain` chỉnh byte 92, nút Thử mic thu 5 giây rồi phát lại. Âm lượng cuộc gọi: broadcast `VOLUMEUP/VOLUMEDN`.
+
+## Dẫn đường
+
+Người dùng báo dẫn đường đã ổn trên xe (23/12/2026, bản 1.3.11; các lỗi dưới đây sửa ở 1.3.10).
+
+| Triệu chứng | Nguyên nhân | Xử lý |
+|---|---|---|
+| Đi lệch mà vẫn chỉ đường cũ | Xin tuyến lại sau 10 giây làm bỏ kết quả sắp về khi 4G chậm; ngưỡng lệch 50-100 m; chỉ dẫn cũ vẫn hiện | Không xin khi `busy`; lệch 20 m kèm đổi hướng, hoặc chạy ngược chiều; `lost` ẩn chỉ dẫn; gửi hướng xe cho OSRM |
+| Tuyến bắt đầu ở hẻm cách xe 100 m | OSRM `bearings` chọn đường xa chỉ vì đúng hướng | Điểm đầu cách xe quá 60 m thì tìm lại không kèm hướng |
+| Tên đường là cầu đi bộ | Nominatim `zoom=17` | Dùng `zoom=16` |
+
+## Bài học khi làm việc
+
+- Đừng kết luận nguyên nhân khi chưa đo hoặc chưa có log. Từng nói sai rằng minify làm hỏng YouTube (minify vốn tắt) và rằng Chrome 44 chắc chắn không chạy trình phát nhúng.
+- Hàm mới trong interface không để cài đặt mặc định: `MapSource.road` từng bị quên ở lớp bọc trong `Core`, test vẫn đạt mà trên xe không có gì.
+- Test phát nhạc phải dùng tệp WAV thật (im lặng), không dùng tệp không tồn tại, nếu không lúc đạt lúc trượt.
+- Test với OSRM chọn điểm giữa đoạn đường dài, xa ngã tư.
+- `curl` và `Invoke-WebRequest` trên máy này không vào được OSRM (cần TLS 1.3): thử qua `LiveTest`.
+- Lệnh điều khiển trình phát cần đúng thứ tự hoặc đúng lúc rời màn hình thì gọi thẳng qua `NowPlaying`, đừng qua `MediaController`.
+- Xem ảnh một view riêng: test tạm với `@GraphicsMode(NATIVE)`, sdk 34, vẽ ra PNG, xong xoá.
+- Máy ảo Android 6 có cài nhưng không chạy: CPU không có ảo hoá.

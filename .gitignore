@@ -10,5 +10,6 @@ oauth.properties
 .vscode/
 *.apk
 *.aab
-.claude/
+.claude/*
+!.claude/skills/
 .DS_Store
