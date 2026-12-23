@@ -263,63 +263,54 @@ class Android6Test {
         assertTrue(com.nhaceq.app.Diag.lines().last().endsWith("nhạc: phát"))
     }
 
-    @Test fun reportHasReasonsWithAndWithoutRoot() {
-        com.nhaceq.app.Diag.note("trình phát lỗi", java.io.IOException("ngoài", IllegalStateException("gốc rễ")))
-        val plain = Report.write(app, "trạng thái") { if (it[0] == "logcat") "nhật ký app" else throw java.io.IOException("không có su") }.last().readText()
-        assertTrue(plain.contains("root: false") && plain.contains("gốc rễ") && plain.contains("nhật ký app"))
-        val rooted = Report.write(app, "trạng thái") { if (it.last() == "id") "uid=0(root)" else "kết quả ${it.last()}" }.last().readText()
-        assertTrue(rooted.contains("root: true") && rooted.contains("kết quả dumpsys audio"))
-    }
-
-    /** Đầu xe có app Bluetooth riêng: AutoCar không đụng tới Bluetooth, chỉ mở app đó. */
-    @Test fun leavesBluetoothToTheCarsOwnApp() {
-        val pm = shadowOf(app.packageManager)
-        val bt = ComponentName("com.ts.bt", "com.ts.bt.Main")
-        pm.installPackage(android.content.pm.PackageInfo().apply {
-            packageName = bt.packageName
-            applicationInfo = android.content.pm.ApplicationInfo().apply { packageName = bt.packageName; flags = android.content.pm.ApplicationInfo.FLAG_SYSTEM }
-        })
-        pm.addActivityIfNotPresent(bt)
-        pm.addIntentFilterForActivity(bt, android.content.IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
-        val playing = Intent(PhoneLink.SINK_PLAYING).putExtra(android.bluetooth.BluetoothProfile.EXTRA_STATE, 10)
+    /** Đầu xe TS dừng nhạc điện thoại sau 3 giây nếu không được báo chuyển sang chế độ nhạc Bluetooth. */
+    @Test fun tellsTsCarToPlayBluetoothMusic() {
+        shadowOf(app.packageManager).installPackage(android.content.pm.PackageInfo().apply { packageName = TsCar.PACKAGE })
         val core = app.core
-        fun session() = org.robolectric.util.ReflectionHelpers.getField<Any?>(core, "session")
         core.start(); idle()
-        assertTrue("tự bật khi có app gốc", core.nativeBt)
-        app.sendBroadcast(playing); idle()
-        assertNull(core.phone.media); assertNull(session()); assertFalse(core.phone.canControl)
+        fun asked() = shadowOf(app).broadcastIntents.count { it.action == TsCar.ACQUIRE && it.`package` == TsCar.PACKAGE }
+        fun status(s: Int) { app.sendBroadcast(Intent(PhoneLink.TS_STATUS).putExtra("${PhoneLink.TS_NS}.extra.PLAY_STATUS", s.toByte()).putExtra("${PhoneLink.TS_NS}.extra.SONG_LENGTH", 200_000).putExtra("${PhoneLink.TS_NS}.extra.SONG_POSITION", 5_000)); idle() }
+        val sink = Intent(PhoneLink.SINK_PLAYING).putExtra(android.bluetooth.BluetoothProfile.EXTRA_STATE, 10)
+        assertEquals(0, asked())
+        app.sendBroadcast(sink); idle(); assertEquals(1, asked())
+        status(1); assertEquals("đang phát thì không báo lại", 1, asked())
+        status(2); assertFalse(core.phone.media!!.playing)
+        status(1); assertEquals(2, asked())
+        assertEquals(200_000L, core.phone.media!!.durationMs)
 
+        val ns = "${PhoneLink.TS_NS}.extra"
+        app.sendBroadcast(Intent(PhoneLink.TS_TRACK).putExtra("$ns.COUNT", 2.toByte()).putExtra("$ns.ATTRIBUTE_ID_0", 1).putExtra("$ns.VALUE_0", "Diễm Xưa")
+            .putExtra("$ns.ATTRIBUTE_ID_1", 2).putExtra("$ns.VALUE_1", "Khánh Ly")); idle()
         val c = Robolectric.buildActivity(MainActivity::class.java).setup(); val a = c.get(); idle()
-        for (id in listOf(R.id.tab_phone, R.id.home_play)) {
-            while (shadowOf(app).nextStartedActivity != null) {}
-            a.findViewById<View>(id).performClick()
-            assertEquals(bt, shadowOf(app).nextStartedActivity.component)
-        }
-        assertTrue(a.text(R.id.set_native_app).contains("Đổi"))
-
-        core.nativeBt = false; app.sendBroadcast(playing); idle()
-        assertTrue(core.phone.media!!.playing); assertNotNull(session())
-        core.nativeBt = true; app.sendBroadcast(playing); idle()
-        assertNull(core.phone.media); assertNull(session())
+        assertEquals("Diễm Xưa", a.text(R.id.home_title)); assertEquals("Khánh Ly", a.text(R.id.home_artist))
+        app.sendBroadcast(callIntent(4, "0901")); idle()
+        assertEquals(CallState.RINGING, core.phone.call.state)
+        assertTrue("cuộc gọi hiện trên AutoCar", a.shown(R.id.call))
+        assertFalse("không đọc được bảng tham số thì không có nút mic", a.shown(R.id.call_mic_row))
+        app.sendBroadcast(callIntent(7, "0901")); idle(); assertFalse(a.shown(R.id.call))
+        a.findViewById<View>(R.id.tab_phone).performClick(); idle(); assertTrue(a.shown(R.id.page_phone))
         c.pause().stop().destroy()
     }
 
-    @Test fun exportsCarBluetoothSoftware() {
-        val root = java.nio.file.Files.createTempDirectory("system").toFile()
-        fun file(path: String, text: String) = java.io.File(root, path).apply { parentFile!!.mkdirs(); writeText(text) }
-        file("app/Bt/oat/arm64/Bt.odex", "mã bt"); file("lib64/hw/bluetooth.default.so", "so"); file("lib64/libc.so", "bỏ"); file("build.prop", "ro")
-        fun install(name: String, apk: java.io.File, system: Boolean) = shadowOf(app.packageManager).installPackage(android.content.pm.PackageInfo().apply {
-            packageName = name
-            applicationInfo = android.content.pm.ApplicationInfo().apply { packageName = name; sourceDir = apk.path; flags = if (system) android.content.pm.ApplicationInfo.FLAG_SYSTEM else 0 }
-        })
-        install("com.car.bluetouch", file("app/Bt/Bt.apk", "apk bt"), true)
-        install("com.car.mcu", file("app/Mcu/Mcu.apk", "apk mcu"), true)
-        install("com.user.game", file("data/Game.apk", "riêng"), false)
-        val zip = java.util.zip.ZipFile(Firmware.export(app, "com.car.bluetouch", root))
-        val names = zip.entries().toList().map { it.name.substringAfterLast("/") }
-        assertTrue("$names", names.containsAll(listOf("Bt.apk", "Bt.odex", "Mcu.apk", "bluetooth.default.so", "build.prop", "danh-sach.txt")))
-        assertFalse(names.contains("Game.apk") || names.contains("libc.so"))
-        zip.close(); root.deleteRecursively()
+    @Test fun micGainOnlyTouchesItsOwnValue() {
+        val prefs = app.getSharedPreferences("mic", 0)
+        class Fake(var data: ByteArray?, val accept: Boolean = true) : MicGain.Table {
+            var writes = 0
+            override fun read() = data?.clone()
+            override fun write(data: ByteArray): Boolean { writes++; if (accept) this.data = data.clone(); return true }
+        }
+        fun table() = ByteArray(MicGain.SIZE) { (it % 7 + 1).toByte() }.also { it[MicGain.AT] = 2; it[MicGain.AT + 1] = 0 }
+        val good = Fake(table()); val m = MicGain(prefs, good)
+        m.restore(); assertEquals(2, m.level); assertEquals("chưa chỉnh thì không ghi", 0, good.writes)
+        assertTrue(m.set(5)); assertEquals(5, m.level)
+        assertArrayEquals(table().also { it[MicGain.AT] = 5 }, good.data)
+        assertTrue(m.set(99)); assertEquals(MicGain.MAX, m.level)
+        good.data = table(); m.restore(); assertEquals("hãng đặt lại thì khôi phục", MicGain.MAX, m.level)
+        val refuse = Fake(table(), accept = false); assertFalse(MicGain(prefs, refuse).set(9))
+        for (bad in listOf(null, ByteArray(MicGain.SIZE), table().also { it[MicGain.AT] = 77 })) {
+            val f = Fake(bad); val b = MicGain(prefs, f); b.restore()
+            assertNull(b.level); assertFalse(b.set(9)); assertEquals(0, f.writes)
+        }
     }
 
     @Test fun nightStartsAt18() {

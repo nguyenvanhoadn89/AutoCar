@@ -42,10 +42,9 @@ Vai trò "phía xe" của Bluetooth do hãng đầu xe quyết định. Mục **
 - Đầu xe dùng module Bluetooth riêng thì nhạc và cuộc gọi vẫn nằm trong app Bluetooth gốc, và EQ có thể không tác động
   vì âm thanh không đi qua Android.
 - Muốn nghe gọi trên điện thoại mà tiếng vẫn sang xe thì tắt mục **Cuộc gọi** của xe trong cài đặt Bluetooth trên điện thoại.
-- Đầu xe có app Bluetooth riêng thì mục **Dùng app Bluetooth của xe** tự bật: AutoCar không đụng tới Bluetooth, chỉ mở app đó để
-  nghe nhạc và gọi. Khi đó AutoCar không hiện người gọi, tên bài và không chỉnh EQ nhạc điện thoại.
-- Mục này cũng có nhật ký gần nhất của Bluetooth và YouTube. Nút **Ghi nhật ký ra tệp** lưu bản đầy đủ vào USB, thẻ nhớ
-  hoặc thư mục Download; app không tự gửi tệp đi đâu.
+- Đầu xe TS (`com.ts.MainUI`): AutoCar tự báo đầu xe chuyển sang chế độ nhạc Bluetooth để nhạc điện thoại không bị ngắt. Màn hình
+  cuộc gọi và Cài đặt có nút **Mic −/+** để chỉnh độ nhạy mic của xe.
+- Mục này cũng có nhật ký gần nhất của Bluetooth và YouTube, hữu ích khi nhạc tự dừng.
 
 Muốn đổi mũi tên trong Google Maps thành ô tô: khi đang dẫn đường, chạm vào mũi tên rồi chọn hình xe.
 

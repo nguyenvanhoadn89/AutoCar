@@ -33,5 +33,10 @@
             <TextView android:id="@+id/call_hide" style="@style/Btn" android:layout_height="68dp" android:text="Ẩn" />
         </LinearLayout>
         <TextView android:id="@+id/call_mic" style="@style/T.Dim" android:text="Nói vào mic của điện thoại" android:layout_marginTop="20dp" />
+            <LinearLayout android:id="@+id/call_mic_row" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="16dp" android:visibility="gone">
+                <TextView android:id="@+id/call_mic_down" style="@style/Btn" android:text="Mic −" />
+                <TextView android:id="@+id/call_mic_level" style="@style/T" android:textSize="18sp" android:layout_marginLeft="16dp" android:layout_marginRight="16dp" />
+                <TextView android:id="@+id/call_mic_up" style="@style/Btn" android:text="Mic +" />
+            </LinearLayout>
     </LinearLayout>
 </FrameLayout>

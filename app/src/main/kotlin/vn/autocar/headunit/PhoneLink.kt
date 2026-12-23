@@ -63,25 +63,9 @@ class PhoneLink(private val context: Context, private val usePhoneMic: () -> Boo
     private fun devices(profile: Int): List<BluetoothDevice> =
         try { proxies[profile]?.connectedDevices ?: emptyList() } catch (e: RuntimeException) { emptyList() }
 
-    private var running = false
-
-    /** Nhả hoàn toàn Bluetooth cho app gốc của xe. */
-    fun stop() {
-        if (!running) return
-        running = false
-        context.unregisterReceiver(receiver)
-        handler.removeCallbacks(askForVoice)
-        for ((profile, proxy) in proxies) try { adapter?.closeProfileProxy(profile, proxy) } catch (e: RuntimeException) {}
-        proxies.clear()
-        media = null; endCalls()
-        note("nhường Bluetooth cho app gốc")
-    }
-
     fun start() {
-        if (running) return
-        running = true
         val f = IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED)
-        for (a in arrayOf(SINK_STATE, SINK_PLAYING, TRACK_EVENT, HFP_STATE, HFP_AUDIO, HFP_CALL, HFP_EVENT)) f.addAction(a)
+        for (a in arrayOf(SINK_STATE, SINK_PLAYING, TRACK_EVENT, HFP_STATE, HFP_AUDIO, HFP_CALL, HFP_EVENT, TS_TRACK, TS_STATUS)) f.addAction(a)
         context.registerReceiver(receiver, f)
         bind()
     }
@@ -90,11 +74,7 @@ class PhoneLink(private val context: Context, private val usePhoneMic: () -> Boo
         val a = adapter ?: return
         for (p in intArrayOf(A2DP_SINK, AVRCP, HEADSET_CLIENT)) if (p !in proxies) try {
             a.getProfileProxy(context, object : BluetoothProfile.ServiceListener {
-                override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
-                    // Vừa nhường Bluetooth cho app gốc trong lúc đang chờ nối
-                    if (!running) { a.closeProfileProxy(profile, proxy); return }
-                    proxies[profile] = proxy; changed()
-                }
+                override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) { proxies[profile] = proxy; changed() }
                 override fun onServiceDisconnected(profile: Int) { proxies.remove(profile); changed() }
             }, p)
         } catch (e: RuntimeException) {} // firmware không có profile này
@@ -135,6 +115,27 @@ class PhoneLink(private val context: Context, private val usePhoneMic: () -> Boo
             playing = st?.let { it.state == PlaybackState.STATE_PLAYING } ?: old.playing,
             positionMs = position.coerceAtLeast(0),
         )
+        mediaAt = SystemClock.elapsedRealtime()
+    }
+
+    /** Đầu xe TS phát tên bài bằng thông báo riêng: từng cặp mã thuộc tính AVRCP và nội dung. */
+    private fun tsTrack(i: Intent) {
+        val a = HashMap<Int, String>()
+        for (n in 0 until i.getByteExtra("$TS_NS.extra.COUNT", 0)) i.getStringExtra("$TS_NS.extra.VALUE_%x".format(n))?.let { a[i.getIntExtra("$TS_NS.extra.ATTRIBUTE_ID_%x".format(n), 0)] = it.trim() }
+        val title = a[1] ?: return
+        val old = media ?: Media("", "", "", false, 0, 0)
+        val same = title == old.title
+        media = old.copy(title = title, artist = a[2] ?: "", album = a[3] ?: "", durationMs = a[7]?.toLongOrNull()?.coerceAtLeast(0) ?: if (same) old.durationMs else 0, positionMs = if (same) positionMs else 0)
+        mediaAt = SystemClock.elapsedRealtime()
+    }
+
+    private fun tsStatus(i: Intent) {
+        val state = i.getByteExtra("$TS_NS.extra.PLAY_STATUS", -1).toInt()
+        if (state !in 0..2) return // đang tua hoặc lỗi
+        val length = i.getIntExtra("$TS_NS.extra.SONG_LENGTH", -1).toLong()
+        val position = i.getIntExtra("$TS_NS.extra.SONG_POSITION", -1).toLong()
+        val old = media ?: Media("", "", "", false, 0, 0)
+        media = old.copy(playing = state == 1, durationMs = if (length > 0) length else old.durationMs, positionMs = if (position >= 0) position else positionMs)
         mediaAt = SystemClock.elapsedRealtime()
     }
 
@@ -204,6 +205,8 @@ class PhoneLink(private val context: Context, private val usePhoneMic: () -> Boo
                     i.getIntExtra("$HFP_NS.extra.NETWORK_SIGNAL_STRENGTH", -1).let { if (it >= 0) signal = it }
                 }
                 TRACK_EVENT -> track(i)
+                TS_TRACK -> tsTrack(i)
+                TS_STATUS -> tsStatus(i)
             }
             changed()
         }
@@ -220,6 +223,9 @@ class PhoneLink(private val context: Context, private val usePhoneMic: () -> Boo
         const val HFP_NS = "android.bluetooth.headsetclient"
         /** Có từ Android 7; đầu xe Android 6 chỉ gửi khi hãng đã bổ sung. */
         const val TRACK_EVENT = "$AVRCP_NS.action.TRACK_EVENT"
+        const val TS_NS = "com.autochips.bluetooth.avrcpct.profile"
+        const val TS_TRACK = "$TS_NS.action.GET_ELEMENT_ATTRIBUTES"
+        const val TS_STATUS = "$TS_NS.action.GET_PLAYER_STATUS"
         const val SINK_STATE = "android.bluetooth.a2dp-sink.profile.action.CONNECTION_STATE_CHANGED"
         const val SINK_PLAYING = "android.bluetooth.a2dp-sink.profile.action.PLAYING_STATE_CHANGED"
         const val HFP_STATE = "$HFP_NS.profile.action.CONNECTION_STATE_CHANGED"

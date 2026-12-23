@@ -3,7 +3,6 @@ package vn.autocar.headunit
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.AlertDialog
 import android.bluetooth.BluetoothAdapter
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -113,8 +112,8 @@ class MainActivity : Activity(), EmbedPlayer.Host {
             addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> if (embed != null) placeEmbed() }
         }
         music = MusicScreen(this, car.music)
-        tabs.forEach { (tab, page) -> click(tab) { if (page != R.id.page_phone || !car.nativeBt || !openCarBluetooth()) open(page) } }
-        setupMedia(); setupPhone(); setupEq(); setupSettings()
+        tabs.forEach { (tab, page) -> click(tab) { open(page) } }
+        setupMedia(); setupPhone(); setupMic(); setupEq(); setupSettings()
         open(savedInstanceState?.getInt("page") ?: R.id.page_home)
         if (savedInstanceState == null) openFrom(intent)
         val missing = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.READ_CONTACTS).filterNot { granted(it) }
@@ -147,20 +146,6 @@ class MainActivity : Activity(), EmbedPlayer.Host {
         if (target == R.id.page_settings) (settings ?: SettingsPanel(this, v(R.id.set_youtube)).also { settings = it }).refresh()
         placeEmbed()
         currentFocus?.let { (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(it.windowToken, 0) }
-    }
-
-    /** false nếu chưa biết app gốc nào. */
-    private fun openCarBluetooth(): Boolean {
-        if (car.carBluetooth.open(this)) return true
-        toast("Chưa mở được app Bluetooth của xe, hãy chọn lại trong Cài đặt")
-        return false
-    }
-
-    private fun chooseCarBluetooth() {
-        val apps = car.carBluetooth.all()
-        AlertDialog.Builder(this).setTitle("App Bluetooth của xe")
-            .setItems(apps.map { it.label }.toTypedArray()) { _, i -> car.carBluetooth.choose(apps[i]); renderSettings() }
-            .setNegativeButton("Đóng", null).show()
     }
 
     private fun openYoutube() {
@@ -277,15 +262,15 @@ class MainActivity : Activity(), EmbedPlayer.Host {
         val m = p.media
         val yt = if (car.player) NowPlaying.track() else null
         val playing = if (yt != null) NowPlaying.isPlaying() else m?.playing == true
-        val title = yt?.title ?: m?.title?.ifEmpty { null } ?: if (car.nativeBt) "Nhạc điện thoại" else if (playing) "Đang phát từ điện thoại" else "Chưa phát nhạc"
-        val artist = if (yt != null) yt.artist else if (car.nativeBt) "Bấm phát để mở app của xe" else m?.artist ?: ""
+        val title = yt?.title ?: m?.title?.ifEmpty { null } ?: if (playing) "Đang phát từ điện thoại" else "Chưa phát nhạc"
+        val artist = if (yt != null) yt.artist else m?.artist ?: ""
         text(R.id.title, title); text(R.id.home_title, title)
         text(R.id.artist, artist); text(R.id.home_artist, artist)
         for (id in intArrayOf(R.id.art, R.id.home_art)) showArt(v(id), yt)
         music.onPlayerChanged()
         youtube?.renderPlayButton()
         placeEmbed()
-        text(R.id.source, if (yt != null) { if (yt.isLocal) "Từ ổ đĩa" else "Từ YouTube" } else if (car.nativeBt) "Nhạc điện thoại do app Bluetooth của xe phát" else p.name?.let { "Từ $it" } ?: "Kết nối Bluetooth với điện thoại để nghe nhạc")
+        text(R.id.source, if (yt != null) { if (yt.isLocal) "Từ ổ đĩa" else "Từ YouTube" } else p.name?.let { "Từ $it" } ?: "Kết nối Bluetooth với điện thoại để nghe nhạc")
         val icon = if (playing) R.drawable.ic_pause else R.drawable.ic_play
         v<ImageView>(R.id.play).setImageResource(icon); v<ImageView>(R.id.home_play).setImageResource(icon)
         speed(); progress()
@@ -306,9 +291,8 @@ class MainActivity : Activity(), EmbedPlayer.Host {
         // Chỉ uốn đường theo tuyến khi xe đang thật sự ở trên tuyến.
         nav.progress?.takeIf { it.offRoute < 60 }.let { on -> v<DriveView>(R.id.drive).update(if (on != null) nav.route else null, on?.along ?: 0.0, currentSpeed()) }
         text(R.id.phone_status, p.name?.let { n -> listOfNotNull(n, p.battery?.let { "pin ${it * 20}%" }, p.signal?.let { "sóng $it/5" }).joinToString(" · ") }
-            ?: if (car.nativeBt) "Bluetooth: app của xe" else "Chưa kết nối điện thoại")
-        show(R.id.assistant, !car.nativeBt)
-        map.render(); renderCall(); renderEq(); renderSettings()
+            ?: "Chưa kết nối điện thoại")
+        map.render(); renderMic(); renderCall(); renderEq(); renderSettings()
     }
 
     private fun showArt(view: ImageView, track: Track?) {
@@ -320,7 +304,7 @@ class MainActivity : Activity(), EmbedPlayer.Host {
 
     // --- Nhạc ---
     private fun setupMedia() {
-        for (id in intArrayOf(R.id.play, R.id.home_play)) click(id) { if (car.player || !car.nativeBt || !openCarBluetooth()) car.control(MediaCommand.TOGGLE) }
+        for (id in intArrayOf(R.id.play, R.id.home_play)) click(id) { car.control(MediaCommand.TOGGLE) }
         for (id in intArrayOf(R.id.next, R.id.home_next)) click(id) { car.control(MediaCommand.NEXT) }
         for (id in intArrayOf(R.id.prev, R.id.home_prev)) click(id) { car.control(MediaCommand.PREV) }
         click(R.id.home_media) { open(if (car.player && NowPlaying.track()?.isLocal == false) R.id.page_youtube else R.id.page_music) }
@@ -385,6 +369,24 @@ class MainActivity : Activity(), EmbedPlayer.Host {
         click(R.id.call_answer) { if (!car.phone.answer()) toast("Không gửi được lệnh, hãy nghe máy trên điện thoại") }
         click(R.id.call_end) { if (!car.phone.hangUp()) toast("Không gửi được lệnh, hãy tắt máy trên điện thoại") }
         click(R.id.call_hide) { hiddenCall = true; renderCall() }
+    }
+
+    /** Nút tăng, giảm mic của xe: ở màn hình cuộc gọi và trong Cài đặt. */
+    private fun setupMic() {
+        fun step(by: Int) {
+            val m = car.mic ?: return
+            val now = m.level ?: return
+            if (!m.set(now + by)) toast("Đầu xe không nhận mức mic mới")
+            renderMic()
+        }
+        for (id in intArrayOf(R.id.call_mic_up, R.id.set_mic_up)) click(id) { step(MicGain.STEP) }
+        for (id in intArrayOf(R.id.call_mic_down, R.id.set_mic_down)) click(id) { step(-MicGain.STEP) }
+    }
+
+    private fun renderMic() {
+        val level = car.mic?.level?.takeIf { !car.phoneMic }
+        show(R.id.call_mic_row, level != null); show(R.id.set_mic_row, level != null)
+        for (id in intArrayOf(R.id.call_mic_level, R.id.set_mic_level)) text(id, "Mic của xe: ${level ?: 0}/${MicGain.MAX}")
     }
 
     private fun press(k: Char) { if (number.length < 20) { number += k; text(R.id.number, number) } }
@@ -477,7 +479,6 @@ class MainActivity : Activity(), EmbedPlayer.Host {
         text(R.id.eq_status, when {
             !c.enabled -> "EQ đang tắt"
             e.playerActive -> "✓ Nhạc ${if (NowPlaying.track()?.isLocal == true) "trong ổ đĩa" else "YouTube"} đang đi qua EQ này"
-            car.nativeBt -> "Áp dụng cho YouTube và ổ đĩa. Nhạc điện thoại do app Bluetooth của xe phát."
             !car.systemEq -> "Áp dụng cho YouTube và ổ đĩa. Muốn chỉnh cả nhạc Bluetooth, bật mục EQ trong Cài đặt."
             else -> e.error ?: car.eqPath.text
         })
@@ -497,23 +498,8 @@ class MainActivity : Activity(), EmbedPlayer.Host {
         renderUpdate()
         click(R.id.set_visible) { go(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE) }
         fun bind(id: Int, value: Boolean, set: (Boolean) -> Unit) = v<Switch>(id).run { isChecked = value; setOnCheckedChangeListener { _, on -> set(on) } }
-        bind(R.id.set_native, car.nativeBt) { car.nativeBt = it; if (it && car.carBluetooth.app == null) chooseCarBluetooth() }
-        click(R.id.set_native_app) { chooseCarBluetooth() }
         bind(R.id.set_mic, car.phoneMic) { car.phoneMic = it }
         bind(R.id.set_eq, car.systemEq) { car.systemEq = it; renderEq() }
-        fun save(id: Int, busy: String, run: () -> java.io.File) {
-            val button = v<TextView>(id); val label = button.text
-            click(id) {
-                if (!button.isEnabled) return@click
-                button.isEnabled = false; button.text = busy
-                Thread {
-                    val result = try { "Đã ghi: ${run().path}" } catch (e: Exception) { "Không ghi được: ${e.message}" }
-                    runOnUiThread { if (!isDestroyed) { button.isEnabled = true; button.text = label; text(R.id.set_report_path, result); show(R.id.set_report_path, true) } }
-                }.start()
-            }
-        }
-        save(R.id.set_report, "Đang ghi…") { Report.write(applicationContext, v<TextView>(R.id.set_diag).text.toString()).first() }
-        save(R.id.set_firmware, "Đang chép, chờ vài phút…") { Firmware.export(applicationContext, car.carBluetooth.app?.component?.packageName) }
         bind(R.id.set_voice, car.nav.voice) { car.nav.voice = it }
         bind(R.id.set_boot, car.autoStart) { car.autoStart = it }
     }
@@ -522,19 +508,17 @@ class MainActivity : Activity(), EmbedPlayer.Host {
 
     private fun renderSettings() {
         val p = car.phone
-        for (id in intArrayOf(R.id.set_mic, R.id.set_eq)) show(id, !car.nativeBt)
-        show(R.id.set_native_app, car.nativeBt)
-        text(R.id.set_native_app, car.carBluetooth.app?.let { "App đang dùng: ${it.label} · Đổi" } ?: "Chọn app Bluetooth của xe")
-        text(R.id.set_status, if (car.nativeBt) "Nhạc và cuộc gọi do app Bluetooth của xe lo" else p.name?.let { "Đã kết nối với $it" } ?: "Chưa kết nối điện thoại")
+        text(R.id.set_status, p.name?.let { "Đã kết nối với $it" } ?: "Chưa kết nối điện thoại")
         fun line(ok: Boolean, name: String, yes: String, no: String) = "${if (ok) "✓" else "✗"} $name: ${if (ok) yes else no}"
         text(R.id.set_diag, listOf(
             line(p.hasAdapter, "Bluetooth Android", "có", "không có, xe dùng module Bluetooth riêng"),
-            *if (car.nativeBt) arrayOf("✓ Bluetooth: AutoCar không can thiệp, nhường cho ${car.carBluetooth.app?.run { "$label (${component.packageName})" } ?: "app gốc (chưa chọn)"}") else arrayOf(
             line(p.hasSink, "Nhạc Bluetooth (A2DP)", "do Android xử lý", "do app gốc của xe xử lý; EQ này có thể không tác động"),
             line(p.hasAvrcp, "Điều khiển nhạc (AVRCP)", "có; tên bài chỉ hiện nếu firmware của xe hỗ trợ", "không có, dùng app Bluetooth gốc"),
-            line(p.hasHandsFree, "Cuộc gọi (HFP)", if (car.phoneMic) "có, nghe và nói trên điện thoại" else "có, nghe và nói qua loa, mic của xe", "không có; để dùng mic điện thoại, tắt mục Cuộc gọi của xe trên điện thoại")),
-            if (!car.systemEq || car.nativeBt) "✓ EQ toàn hệ thống: đang tắt, app không can thiệp vào nhạc Bluetooth" else line(car.eq.active || car.eq.playerActive || car.eq.flat, "EQ toàn hệ thống", if (car.eq.flat) "đang phẳng nên không can thiệp vào âm thanh" else if (car.eq.playerActive) "đang nhường EQ của trình phát trong app" else "${car.eq.bandCount} băng tần", car.eq.error ?: "đang tắt"),
-            if (car.systemEq && !car.nativeBt) "    " + car.eqPath.text else "",
+            if (car.tsCar) "✓ Đầu xe TS: tự chuyển sang nhạc Bluetooth khi điện thoại phát" else "",
+            line(p.hasHandsFree, "Cuộc gọi (HFP)", if (car.phoneMic) "có, nghe và nói trên điện thoại" else "có, nghe và nói qua loa, mic của xe", "không có; để dùng mic điện thoại, tắt mục Cuộc gọi của xe trên điện thoại"),
+            if (!car.systemEq) "✓ EQ toàn hệ thống: đang tắt, app không can thiệp vào nhạc Bluetooth" else line(car.eq.active || car.eq.playerActive || car.eq.flat, "EQ toàn hệ thống", if (car.eq.flat) "đang phẳng nên không can thiệp vào âm thanh" else if (car.eq.playerActive) "đang nhường EQ của trình phát trong app" else "${car.eq.bandCount} băng tần", car.eq.error ?: "đang tắt"),
+            if (car.systemEq) "    " + car.eqPath.text else "",
+            car.mic?.let { m -> line(m.level != null, "Độ nhạy mic của xe", "${m.level}/${MicGain.MAX}", "đầu xe không cho app chỉnh") } ?: "",
             line(packageManager.hasSystemFeature(PackageManager.FEATURE_LOCATION_GPS), "GPS", "có", "không có, không hiện được vị trí xe"),
             line(car.nav.voiceReady == true, "Giọng đọc tiếng Việt", "có", "chưa có, cài bộ đọc tiếng Việt để nghe chỉ đường"),
             "Đầu xe: ${Build.MANUFACTURER} ${Build.MODEL} · ${Build.HARDWARE} · ${Build.DISPLAY} · Android ${Build.VERSION.RELEASE}",

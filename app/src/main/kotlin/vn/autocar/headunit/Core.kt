@@ -79,15 +79,14 @@ class BootReceiver : BroadcastReceiver() {
 /** Trạng thái chung của xe. Mọi thuộc tính chỉ đọc/ghi trên luồng chính. */
 class Core(val app: Application) {
     val prefs: SharedPreferences = app.getSharedPreferences("car", Context.MODE_PRIVATE)
-    val carBluetooth = CarBluetooth(app)
-    /** Để app gốc của xe lo nhạc và cuộc gọi; AutoCar không đụng tới Bluetooth, phím media hay EQ hệ thống. */
-    var nativeBt = prefs.getBoolean("bt_native", carBluetooth.app != null)
-        set(v) { field = v; prefs.edit().putBoolean("bt_native", v).apply(); if (started) { useBluetooth(); eq.refresh(); changed() } }
-    val eq = EqEngine(app) { systemEq && !nativeBt }
+    val tsCar = TsCar.installed(app)
+    val eq = EqEngine(app) { systemEq }
     /** Áp EQ lên đầu ra chung của Android, gồm nhạc Bluetooth. Mặc định tắt vì có đầu xe bị ù khi gắn hiệu ứng vào đây. */
     var systemEq: Boolean get() = prefs.getBoolean("system_eq", false); set(v) { prefs.edit().putBoolean("system_eq", v).apply(); eq.refresh() }
     val music = MusicLibrary(app)
     val phone = PhoneLink(app, { phoneMic }, ::changed)
+    /** Chỉ đầu xe TS: vị trí của mức mic trong bảng tham số lấy từ mã của hãng này. */
+    val mic: MicGain? = if (tsCar) MicGain(prefs) else null
     /** Mã TLS gốc chỉ nạp ở lần dùng mạng đầu tiên. */
     val http by lazy { secureClient(app) }
     val nav = Navigator(app, Handler(Looper.getMainLooper()), object : MapSource {
@@ -164,22 +163,9 @@ class Core(val app: Application) {
         if (started) return
         started = true
         attempt("EQ") { eq.refresh() }
-        useBluetooth()
-        attempt("Giọng đọc") { nav.prepareVoice() }
-        NowPlaying.setListener(::changed)
-        changed()
-        handler.post(watchSound)
-    }
-
-    private fun useBluetooth() {
-        if (nativeBt) {
-            attempt("Bluetooth") { phone.stop() }
-            session?.release(); session = null
-            handler.removeCallbacks(resumePhoneMusic); resumePhone = false
-            return
-        }
         attempt("Bluetooth") { phone.start() }
-        if (session != null) return
+        attempt("Mic") { mic?.restore() }
+        attempt("Giọng đọc") { nav.prepareVoice() }
         // Phím trên vô lăng gửi mã phím media tới phiên đang hoạt động; chuyển tiếp sang điện thoại.
         @Suppress("DEPRECATION")
         attempt("Phím vô lăng") { session = MediaSession(app, "AutoCar").apply {
@@ -191,6 +177,9 @@ class Core(val app: Application) {
                 override fun onSkipToPrevious() = controlPhone(MediaCommand.PREV)
             })
         } }
+        NowPlaying.setListener(::changed)
+        changed()
+        handler.post(watchSound)
     }
 
     fun observe(l: () -> Unit) { listeners += l; l() }
@@ -221,12 +210,14 @@ class Core(val app: Application) {
         val started = playing && !playerPlaying
         if (playerPlaying && !playing) playerStoppedAt = now
         if (phonePlaying && !onPhone) phoneStoppedAt = now
+        if (tsCar && onPhone && !phonePlaying) TsCar.playBluetooth(app)
         playerPlaying = playing
         phonePlaying = onPhone
 
         val busy = phone.call.state != CallState.IDLE || audioCall
         val callStarted = busy && !inCall
         val callEnded = !busy && inCall
+        if (callStarted) attempt("Mic") { mic?.restore() }
         inCall = busy
         if (callStarted) {
             handler.removeCallbacks(resumePhoneMusic)
@@ -271,6 +262,7 @@ class Core(val app: Application) {
     }
 
     private fun controlPhone(c: MediaCommand) {
+        if (tsCar && (c == MediaCommand.PLAY || c == MediaCommand.TOGGLE && phone.media?.playing != true)) TsCar.playBluetooth(app)
         // Phiên của app đang nhận phím media: gửi phím nữa sẽ quay vòng về đây.
         if (phone.control(c) || phone.canControl) return
         // Đầu xe dùng app Bluetooth riêng của hãng: gửi phím media để app đó xử lý.
