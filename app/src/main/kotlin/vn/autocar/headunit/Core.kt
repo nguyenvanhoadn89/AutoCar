@@ -92,7 +92,7 @@ class Core(val app: Application) {
     private val listeners = LinkedHashSet<() -> Unit>()
 
     var autoStart: Boolean get() = prefs.getBoolean("boot", true); set(v) = prefs.edit().putBoolean("boot", v).apply()
-    var phoneMic: Boolean get() = prefs.getBoolean("phone_mic", true); set(v) { prefs.edit().putBoolean("phone_mic", v).apply(); phone.applyCallPolicy() }
+    var phoneMic: Boolean get() = prefs.getBoolean("phone_mic", false); set(v) { prefs.edit().putBoolean("phone_mic", v).apply(); phone.applyCallPolicy() }
 
     var dayNight: DayNight
         get() = DayNight.values().getOrElse(prefs.getInt("day_night", 0)) { DayNight.AUTO }
@@ -144,7 +144,7 @@ class Core(val app: Application) {
             val on = audio.isMusicActive
             if (on != soundActive) { soundActive = on; if (on) eq.refresh(); changed() }
             val call = audio.mode != AudioManager.MODE_NORMAL
-            if (call != audioCall) { audioCall = call; changed() }
+            if (call != audioCall) { audioCall = call; phone.note("chế độ âm thanh: ${audio.mode}"); changed() }
             YoutubePage.setNight(night()) // các màn hình riêng của YouTube che MainActivity nên không tự đổi theo được
             handler.postDelayed(this, 2_000)
         }
@@ -157,7 +157,7 @@ class Core(val app: Application) {
     fun start() {
         if (started) return
         started = true
-        attempt("EQ") { eq.attach() }
+        attempt("EQ") { eq.refresh() }
         attempt("Bluetooth") { phone.start() }
         attempt("Giọng đọc") { nav.prepareVoice() }
         // Phím trên vô lăng gửi mã phím media tới phiên đang hoạt động; chuyển tiếp sang điện thoại.
@@ -215,9 +215,9 @@ class Core(val app: Application) {
             handler.removeCallbacks(resumePhoneMusic)
             // Nhạc có thể đã bị ngắt ngay trước khi biết có cuộc gọi, nên tính cả bài vừa dừng.
             if (playing || player && now - playerStoppedAt < RECENT) resumePlayer = true
-            else if (onPhone || !player && now - phoneStoppedAt < RECENT) resumePhone = true
+            else if (phone.call.state != CallState.IDLE && (onPhone || !player && now - phoneStoppedAt < RECENT)) resumePhone = true
+            // Điện thoại tự dừng nhạc của nó. Không ra lệnh dừng: có đầu xe đổi chế độ âm thanh ngay cả khi chỉ phát nhạc Bluetooth.
             if (playing) NowPlaying.pause()
-            if (onPhone && phone.canControl) phone.control(MediaCommand.PAUSE)
         }
         if (callEnded) {
             if (resumePlayer) { resumePlayer = false; NowPlaying.play() }

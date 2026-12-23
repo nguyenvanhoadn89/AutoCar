@@ -151,7 +151,7 @@ class LogicTest {
         val device = Class.forName("android.bluetooth.BluetoothDevice")
         val int = Int::class.javaPrimitiveType!!
         val hfp = Class.forName("android.bluetooth.BluetoothHeadsetClient")
-        hfp.getMethod("disconnectAudio")
+        hfp.getMethod("disconnectAudio"); hfp.getMethod("connectAudio")
         hfp.getMethod("acceptCall", device, int)
         hfp.getMethod("rejectCall", device)
         hfp.getMethod("terminateCall", device, int)

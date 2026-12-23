@@ -29,10 +29,12 @@ class EqEngine(private val context: Context) {
 
     /** Trình phát trong app đang phát và đã tự chỉnh âm: tắt EQ hệ thống để không bị chỉnh hai lần. */
     var playerActive = false
-        set(v) { if (field != v) { field = v; if (eq != null) apply() } }
-    private val wanted get() = config.enabled && !playerActive
+        set(v) { if (field != v) { field = v; apply() } }
+    /** EQ phẳng thì không chỉnh gì, nên cũng không gắn hiệu ứng: ở một số đầu xe chỉ gắn thôi đã làm nhạc Bluetooth bị ù. */
+    val flat get() = config.run { gains().all { it == 0f } && preamp == 0f && bass == 0f && treble == 0f && width == 0f }
+    private val wanted get() = config.enabled && !playerActive && !flat
 
-    fun attach() {
+    private fun attach() {
         if (eq != null) return
         try {
             val e = Equalizer(PRIORITY, 0)
@@ -57,9 +59,10 @@ class EqEngine(private val context: Context) {
     val active: Boolean get() = try { eq?.enabled == true && eq?.hasControl() == true } catch (e: RuntimeException) { false }
 
     private fun apply() {
-        if (eq != null && send() && (!wanted || active)) return
+        if (!wanted) { release(); error = null; return }
+        if (eq != null && send() && active) return
         release(); attach() // hiệu ứng cũ đã chết hoặc mất quyền: tạo lại
-        if (wanted && eq != null && error == null && !active) error = BUSY
+        if (eq != null && error == null && !active) error = BUSY
     }
 
     private fun send(): Boolean {

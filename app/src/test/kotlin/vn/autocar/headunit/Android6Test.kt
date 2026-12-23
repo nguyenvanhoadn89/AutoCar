@@ -249,6 +249,19 @@ class Android6Test {
         assertTrue(a.shown(R.id.page_settings)); assertTrue(a.findViewById<View>(com.nhaceq.app.R.id.qualities).isShown)
     }
 
+    /** EQ phẳng không được gắn gì vào đường tiếng của nhạc Bluetooth. */
+    @Test fun flatEqLeavesBluetoothAudioAlone() {
+        app.core.start(); idle()
+        fun effect() = org.robolectric.util.ReflectionHelpers.getField<Any?>(app.core.eq, "eq")
+        val store = com.nhaceq.app.eq.EqStore.get(app)
+        app.core.eq.config = com.nhaceq.app.eq.EqConfig.flat(); assertNull(effect())
+        app.core.eq.config = store.config().withBass(6f); assertTrue(effect() != null || app.core.eq.error != null)
+        app.core.eq.config = com.nhaceq.app.eq.EqConfig.flat(); assertNull(effect())
+        assertFalse("mặc định nghe gọi qua loa xe", app.core.phoneMic)
+        app.sendBroadcast(Intent(PhoneLink.SINK_PLAYING).putExtra(android.bluetooth.BluetoothProfile.EXTRA_STATE, 10)); idle()
+        assertTrue(app.core.phone.log.last().endsWith("nhạc: phát"))
+    }
+
     @Test fun nightStartsAt18() {
         fun at(h: Int, m: Int) = app.core.night(java.util.Calendar.getInstance().apply { set(2026, 5, 21, h, m, 0) }.timeInMillis)
         assertTrue(at(5, 59)); assertFalse(at(6, 0)); assertFalse(at(17, 59)); assertTrue(at(18, 0))

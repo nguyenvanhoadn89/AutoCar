@@ -29,7 +29,8 @@ App tự báo khi có bản mới, hoặc bấm **Cài đặt > Kiểm tra cập
   toàn màn hình, tự nối bài liên quan, hàng đợi, dùng EQ chung, tải MP3 hoặc M4A, đăng nhập Google để nghe playlist của
   mình
 - **Tự chỉnh giờ**: đầu xe sai giờ vẫn vào mạng được; máy đã root thì app chỉnh lại đồng hồ
-- **Điện thoại**: hiện người gọi, nghe, từ chối, quay số. Âm thanh cuộc gọi được trả về điện thoại để dùng **mic của điện thoại**
+- **Điện thoại**: hiện người gọi, nghe, từ chối, quay số. Mặc định nghe và nói qua **loa, mic của xe**; trong
+  Cài đặt có thể chuyển cả nghe lẫn nói về điện thoại (Bluetooth không cho tách loa xe với mic điện thoại)
 - **Ban ngày sáng, ban đêm tối**: tự chuyển lúc 18 giờ và 6 giờ, và khi xe vào hầm (nhờ cảm biến ánh sáng nếu đầu xe có,
   hoặc khi đang chạy thì mất GPS); có nút chọn tay ở Trang chính
 - Gọi Google Assistant hoặc Siri, tự mở khi nổ máy
@@ -40,7 +41,8 @@ Vai trò "phía xe" của Bluetooth do hãng đầu xe quyết định. Mục **
 
 - Đầu xe dùng module Bluetooth riêng thì nhạc và cuộc gọi vẫn nằm trong app Bluetooth gốc, và EQ có thể không tác động
   vì âm thanh không đi qua Android.
-- Nếu tiếng cuộc gọi vẫn sang xe, tắt mục **Cuộc gọi** của xe trong cài đặt Bluetooth trên điện thoại.
+- Muốn nghe gọi trên điện thoại mà tiếng vẫn sang xe thì tắt mục **Cuộc gọi** của xe trong cài đặt Bluetooth trên điện thoại.
+- Mục này cũng có nhật ký Bluetooth gần nhất, hữu ích khi nhạc tự dừng hoặc cuộc gọi không có tiếng.
 
 Muốn đổi mũi tên trong Google Maps thành ô tô: khi đang dẫn đường, chạm vào mũi tên rồi chọn hình xe.
 

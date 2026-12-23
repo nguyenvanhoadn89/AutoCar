@@ -416,7 +416,7 @@ class MainActivity : Activity(), EmbedPlayer.Host {
         text(R.id.call_number, if (name.isEmpty()) "" else c.number)
         show(R.id.call_answer, ringing)
         text(R.id.call_end, if (ringing) "Từ chối" else "Kết thúc")
-        show(R.id.call_mic, car.phoneMic)
+        text(R.id.call_mic, if (car.phoneMic) "Nghe và nói trên điện thoại" else "Nghe và nói qua loa, mic của xe")
     }
 
     // --- EQ dùng chung cho nhạc điện thoại, YouTube và ổ đĩa ---
@@ -493,13 +493,13 @@ class MainActivity : Activity(), EmbedPlayer.Host {
             line(p.hasAdapter, "Bluetooth Android", "có", "không có, xe dùng module Bluetooth riêng"),
             line(p.hasSink, "Nhạc Bluetooth (A2DP)", "do Android xử lý", "do app gốc của xe xử lý; EQ này có thể không tác động"),
             line(p.hasAvrcp, "Điều khiển nhạc (AVRCP)", "có; tên bài chỉ hiện nếu firmware của xe hỗ trợ", "không có, dùng app Bluetooth gốc"),
-            line(p.hasHandsFree, "Cuộc gọi (HFP)", "có, âm thanh tự trả về điện thoại", "không có; để dùng mic điện thoại, tắt mục Cuộc gọi của xe trên điện thoại"),
-            line(car.eq.active || car.eq.playerActive, "EQ toàn hệ thống", if (car.eq.playerActive) "đang nhường EQ của trình phát trong app" else "${car.eq.bandCount} băng tần", car.eq.error ?: "đang tắt"),
+            line(p.hasHandsFree, "Cuộc gọi (HFP)", if (car.phoneMic) "có, nghe và nói trên điện thoại" else "có, nghe và nói qua loa, mic của xe", "không có; để dùng mic điện thoại, tắt mục Cuộc gọi của xe trên điện thoại"),
+            line(car.eq.active || car.eq.playerActive || car.eq.flat, "EQ toàn hệ thống", if (car.eq.flat) "đang phẳng nên không can thiệp vào âm thanh" else if (car.eq.playerActive) "đang nhường EQ của trình phát trong app" else "${car.eq.bandCount} băng tần", car.eq.error ?: "đang tắt"),
             "    " + car.eqPath.text,
             line(packageManager.hasSystemFeature(PackageManager.FEATURE_LOCATION_GPS), "GPS", "có", "không có, không hiện được vị trí xe"),
             line(car.nav.voiceReady == true, "Giọng đọc tiếng Việt", "có", "chưa có, cài bộ đọc tiếng Việt để nghe chỉ đường"),
             "Đầu xe: ${Build.MANUFACTURER} ${Build.MODEL} · ${Build.HARDWARE} · ${Build.DISPLAY} · Android ${Build.VERSION.RELEASE}",
-        ).joinToString("\n"))
+        ).plus(if (p.log.isEmpty()) emptyList() else listOf("", "Nhật ký Bluetooth:") + p.log).joinToString("\n"))
     }
 
     companion object {

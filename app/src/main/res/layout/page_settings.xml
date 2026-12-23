@@ -22,7 +22,7 @@
         </LinearLayout>
         <LinearLayout style="@style/SettingsCard">
             <TextView style="@style/Heading" android:text="Khi lái xe" android:layout_marginBottom="4dp" />
-            <Switch android:id="@+id/set_mic" style="@style/Check" android:text="Cuộc gọi dùng mic của điện thoại" />
+            <Switch android:id="@+id/set_mic" style="@style/Check" android:text="Nghe và nói cuộc gọi trên điện thoại (tắt: qua loa, mic của xe)" />
             <Switch android:id="@+id/set_voice" style="@style/Check" android:text="Đọc chỉ dẫn đường" />
             <Switch android:id="@+id/set_boot" style="@style/Check" android:text="Tự mở khi nổ máy" />
         </LinearLayout>

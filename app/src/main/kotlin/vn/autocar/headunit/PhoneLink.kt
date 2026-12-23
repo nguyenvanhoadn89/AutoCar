@@ -10,9 +10,14 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.media.MediaMetadata
 import android.media.session.PlaybackState
+import android.os.Handler
+import android.os.Looper
 import android.os.Parcelable
 import android.os.SystemClock
 import android.view.KeyEvent
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 enum class MediaCommand { PLAY, PAUSE, TOGGLE, NEXT, PREV }
 enum class CallState { IDLE, RINGING, ACTIVE }
@@ -95,8 +100,8 @@ class PhoneLink(private val context: Context, private val usePhoneMic: () -> Boo
             MediaCommand.PREV -> 0x4C
         }
         val types = arrayOf(BluetoothDevice::class.java, INT, INT)
-        return invoke(AVRCP, "sendPassThroughCmd", types, d, key, KeyEvent.ACTION_DOWN) &&
-            invoke(AVRCP, "sendPassThroughCmd", types, d, key, KeyEvent.ACTION_UP)
+        return (invoke(AVRCP, "sendPassThroughCmd", types, d, key, KeyEvent.ACTION_DOWN) &&
+            invoke(AVRCP, "sendPassThroughCmd", types, d, key, KeyEvent.ACTION_UP)).also { note("app gửi lệnh $c: $it") }
     }
 
     private fun track(i: Intent) {
@@ -126,7 +131,22 @@ class PhoneLink(private val context: Context, private val usePhoneMic: () -> Boo
      * Trả âm thanh cuộc gọi về điện thoại (đóng kênh SCO) để dùng mic của điện thoại.
      * Vẫn giữ kênh điều khiển HFP nên xe hiện được người gọi và nghe/tắt máy.
      */
-    fun applyCallPolicy() { if (usePhoneMic()) invoke(HEADSET_CLIENT, "disconnectAudio", arrayOf()) }
+    fun applyCallPolicy() {
+        if (usePhoneMic()) { if (voice != 0) note("trả tiếng gọi về điện thoại: ${invoke(HEADSET_CLIENT, "disconnectAudio", arrayOf())}") }
+        else if (call.state == CallState.ACTIVE && voice == 0) note("xin tiếng gọi ra loa xe: ${invoke(HEADSET_CLIENT, "connectAudio", arrayOf())}")
+    }
+    /** Kênh thoại (SCO) giữa điện thoại và xe: 0 đóng, 1 đang mở, 2 đã mở. Loa và mic luôn đi cùng nhau trên kênh này. */
+    private var voice = 0
+    private val handler = Handler(Looper.getMainLooper())
+    /** iPhone thường tự mở kênh thoại; chỉ xin khi nó không làm. */
+    private val askForVoice = Runnable { if (!usePhoneMic()) applyCallPolicy() }
+
+    /** Vài sự kiện gần nhất, hiện ở "Kiểm tra đầu xe" để tìm lỗi trên xe thật. */
+    val log = ArrayDeque<String>()
+    fun note(s: String) {
+        if (log.size >= 16) log.removeAt(0)
+        log.add(SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(Date()) + "  " + s)
+    }
 
     fun answer() = withCaller { invoke(HEADSET_CLIENT, "acceptCall", arrayOf(BluetoothDevice::class.java, INT), it, 0) }
     fun hangUp() = withCaller {
@@ -149,6 +169,9 @@ class PhoneLink(private val context: Context, private val usePhoneMic: () -> Boo
                 7 -> CallState.IDLE // TERMINATED
                 else -> CallState.ACTIVE
             }, number)
+            note("cuộc gọi: trạng thái $state")
+            handler.removeCallbacks(askForVoice)
+            if (call.state == CallState.ACTIVE && voice == 0) handler.postDelayed(askForVoice, 2_000)
         } catch (e: ReflectiveOperationException) {}
     }
 
@@ -158,10 +181,10 @@ class PhoneLink(private val context: Context, private val usePhoneMic: () -> Boo
             when (i.action) {
                 BluetoothAdapter.ACTION_STATE_CHANGED ->
                     if (i.getIntExtra(BluetoothAdapter.EXTRA_STATE, 0) == BluetoothAdapter.STATE_ON) bind() else { media = null; endCalls() }
-                SINK_STATE -> if (state == BluetoothProfile.STATE_DISCONNECTED) media = null
-                SINK_PLAYING -> playing(state == 10) // STATE_PLAYING
+                SINK_STATE -> { note("kênh nhạc: kết nối $state"); if (state == BluetoothProfile.STATE_DISCONNECTED) media = null }
+                SINK_PLAYING -> { note(if (state == 10) "nhạc: phát" else "nhạc: dừng"); playing(state == 10) } // STATE_PLAYING
                 HFP_STATE -> if (state == BluetoothProfile.STATE_DISCONNECTED) endCalls()
-                HFP_AUDIO -> if (state != 0) applyCallPolicy() // đang mở hoặc đã mở kênh thoại sang xe
+                HFP_AUDIO -> { voice = state; note("kênh thoại: $state"); if (state != 0) applyCallPolicy() }
                 HFP_CALL -> callChanged(i)
                 HFP_EVENT -> {
                     i.getIntExtra("$HFP_NS.extra.BATTERY_LEVEL", -1).let { if (it >= 0) battery = it }
@@ -173,7 +196,7 @@ class PhoneLink(private val context: Context, private val usePhoneMic: () -> Boo
         }
     }
 
-    private fun endCalls() { call = Call(CallState.IDLE, ""); battery = null; signal = null }
+    private fun endCalls() { voice = 0; call = Call(CallState.IDLE, ""); battery = null; signal = null }
 
     companion object {
         private val INT: Class<*>? = Int::class.javaPrimitiveType
