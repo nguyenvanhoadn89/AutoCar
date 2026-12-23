@@ -155,6 +155,9 @@ class Android6Test {
         val map = a.findViewById<org.osmdroid.views.MapView>(R.id.map)
         assertEquals(21.0278, map.mapCenter.latitude, 0.001)
         assertTrue(map.overlays.any { it is org.osmdroid.views.overlay.Marker })
+        app.core.nav.select(goal); idle() // chọn điểm đến sau khi đã có xe: xe vẫn phải nằm trên cùng
+        val markers = map.overlays.filterIsInstance<org.osmdroid.views.overlay.Marker>()
+        assertEquals(2, markers.size); assertEquals(21.0278, markers.last().position.latitude, 0.0001)
     }
 
     /** Tab YouTube dùng Material và Media3 trong Activity thường, trên Android 6. */

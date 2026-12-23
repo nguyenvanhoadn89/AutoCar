@@ -163,10 +163,13 @@ class MapScreen(private val a: Activity, private val nav: Navigator) {
         }
         if (dest != null) pin.position = GeoPoint(dest.at.lat, dest.at.lon)
         if (route !== shownRoute) line.setPoints(route?.points?.map { GeoPoint(it.lat, it.lon) } ?: emptyList())
-        for ((overlay, visible) in listOf(line to (route != null), pin to (dest != null), car to (loc != null)))
-            if (visible != (overlay in map.overlays)) { if (visible) map.overlays.add(overlay) else map.overlays.remove(overlay) }
-        // Thứ tự vẽ: tuyến đường dưới cùng, xe trên cùng.
-        map.overlays.sortBy { if (it === line) 1 else if (it === pin) 2 else if (it === car) 3 else 0 }
+        // Thứ tự vẽ: tuyến đường dưới cùng, xe trên cùng. Không được sắp xếp map.overlays: đó là CopyOnWriteArrayList,
+        // Collections.sort trên Android 6 ném UnsupportedOperationException.
+        val shown = listOfNotNull(line.takeIf { route != null }, pin.takeIf { dest != null }, car.takeIf { loc != null })
+        if (map.overlays.filter { it === line || it === pin || it === car } != shown) {
+            for (overlay in listOf(line, pin, car)) map.overlays.remove(overlay)
+            for (overlay in shown) map.overlays.add(overlay)
+        }
 
         if (nav.guiding && !wasGuiding) { follow = true; map.controller.setZoom(17.5) }
         wasGuiding = nav.guiding

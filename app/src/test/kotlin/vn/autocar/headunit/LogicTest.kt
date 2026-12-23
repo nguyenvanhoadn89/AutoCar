@@ -56,6 +56,13 @@ class LogicTest {
         assertEquals(EqPath.SILENT, EqPath.of(phonePlaying = false, soundActive = false))
     }
 
+    /** Test chạy trên Java mới nên không lộ lỗi này: trên Android 6, sắp xếp CopyOnWriteArrayList (map.overlays) làm app văng. */
+    @Test fun neverSortsMapOverlays() {
+        val bad = java.io.File("src/main/kotlin").walk().filter { it.extension == "kt" }
+            .flatMap { f -> f.readLines().filter { Regex("overlays\\.(sort|reverse|shuffle|replaceAll)").containsMatchIn(it) } }.toList()
+        assertEquals(emptyList<String>(), bad)
+    }
+
     @Test fun startupSurvivesBrokenHardware() {
         attempt("thiếu thư viện") { throw UnsatisfiedLinkError("conscrypt_jni") }
         attempt("thiếu lớp") { throw NoClassDefFoundError("x") }
