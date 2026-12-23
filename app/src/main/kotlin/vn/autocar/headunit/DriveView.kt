@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Shader
+import android.graphics.Typeface
 import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.View
@@ -23,6 +24,8 @@ class DriveView(c: Context, a: AttributeSet?) : View(c, a) {
     private var speed = 0f
     /** Khoảng cách giữa hai hình; tăng lên để nhường CPU khi có video chạy bên cạnh. */
     var frameMs = 33L
+    /** Biển số trên đuôi xe. */
+    var plate = ""; set(v) { if (field != v) { field = v; invalidate() } }
     private var fixAt = 0L
     private var travelled = 0.0 // chỉ để vạch kẻ trôi khi không có tuyến
     private var lastFrame = 0L
@@ -37,6 +40,9 @@ class DriveView(c: Context, a: AttributeSet?) : View(c, a) {
     private val dash = fill(c.getColor(R.color.road_dash))
     private val ribbon = Paint(Paint.ANTI_ALIAS_FLAG)
     private val shadow = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val plateEdge = fill(Color.rgb(0x2A, 0x33, 0x3B))
+    private val plateBack = fill(Color.WHITE)
+    private val plateText = fill(Color.rgb(0x11, 0x16, 0x1B)).apply { typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD); textAlign = Paint.Align.CENTER }
     private val path = Path()
     private val farHills = Path()
     private val nearHills = Path()
@@ -118,9 +124,22 @@ class DriveView(c: Context, a: AttributeSet?) : View(c, a) {
         c.save(); c.translate(w / 2, bottom - ch * 0.03f); c.scale(cw * 0.62f, ch * 0.13f); c.drawCircle(0f, 0f, 1f, shadow); c.restore()
         car.setBounds((w / 2 - cw / 2).toInt(), (bottom - ch).toInt(), (w / 2 + cw / 2).toInt(), bottom.toInt())
         car.draw(c)
+        if (plate.isNotEmpty()) plate(c, w / 2, bottom - ch, cw / 150)
 
         // Khoảng 30 khung/giây là đủ mượt mà vẫn nhẹ cho chip của đầu xe.
         if (speed > 0 && SystemClock.uptimeMillis() - fixAt < 1_500 && isShown) postInvalidateDelayed(frameMs)
+    }
+
+    /** Biển dài kiểu Việt Nam, vẽ trùm lên biển trống trong hình xe. [u]: một đơn vị của hình xe (rộng 150). */
+    private fun plate(c: Canvas, x: Float, top: Float, u: Float) {
+        val y = top + 84.5f * u; val halfW = 33 * u; val halfH = 8.5f * u; val round = 1.5f * u
+        c.drawRoundRect(x - halfW, y - halfH, x + halfW, y + halfH, round, round, plateEdge)
+        val b = 0.8f * u
+        c.drawRoundRect(x - halfW + b, y - halfH + b, x + halfW - b, y + halfH - b, round, round, plateBack)
+        plateText.textSize = 13 * u
+        val wide = plateText.measureText(plate)
+        if (wide > 60 * u) plateText.textSize *= 60 * u / wide
+        c.drawText(plate, x, y - (plateText.ascent() + plateText.descent()) / 2, plateText)
     }
 
     /** Dải dọc theo đường, từ độ lệch ngang [from] tới [to] (mét). */

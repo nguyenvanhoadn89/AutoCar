@@ -47,8 +47,10 @@ class Android6Test {
 
     private class FakeMaps(val answer: () -> Route?) : MapSource {
         val routes = AtomicInteger()
+        override fun road(at: LatLon, heading: Float?): String? = null
         override fun search(text: String, near: LatLon?) = listOf(Place(text, "", LatLon(21.0, 105.0)))
-        override fun route(from: LatLon, to: LatLon): Route? { routes.incrementAndGet(); return answer() }
+        @Volatile var heading: Float? = null
+        override fun route(from: LatLon, to: LatLon, heading: Float?): Route? { this.heading = heading; routes.incrementAndGet(); return answer() }
     }
     private fun navigator(maps: MapSource) = Navigator(app, Handler(Looper.getMainLooper()), maps) {}
 
@@ -82,6 +84,56 @@ class Android6Test {
         assertTrue(nav.guiding)
     }
 
+    /** Lệch đường: xin tuyến theo hướng xe đang chạy, không xin chồng khi mạng chậm, không đọc chỉ dẫn cũ. */
+    @Test fun reroutesForwardEvenOnSlowNetwork() {
+        val gate = java.util.concurrent.Semaphore(1)
+        val fresh = Route(listOf(LatLon(21.005, 105.0006), LatLon(21.005, 105.02), LatLon(21.02, 105.0)), listOf(Step(0.0, "Xuất phát"), Step(2000.0, "Rẽ trái vào đường mới")), 300.0)
+        var next: Route? = straight
+        val maps = FakeMaps { gate.acquire(); next ?: throw IOException() }
+        val nav = navigator(maps)
+        nav.onLocation(at(21.0, 105.0, 0)); nav.select(goal)
+        waitFor("tuyến đường") { nav.route != null }
+        nav.startGuiding(); next = null
+        // Rẽ phải vào đường ngang: mới cách tuyến 25 m nhưng hướng đã khác hẳn
+        fun east(i: Int) = at(21.005, 105.00025 + i * 0.0001, 20L + i).apply { bearing = 90f }
+        for (i in 0..2) nav.onLocation(east(i))
+        assertTrue(nav.lost); assertEquals("Đang tìm đường mới…", nav.instruction)
+        for (i in 3..30) nav.onLocation(east(i)) // mạng chậm hơn 10 giây
+        waitFor("đã xin tuyến mới") { maps.routes.get() == 2 }
+        assertEquals("không xin chồng", 2, maps.routes.get()); assertEquals(90f, maps.heading)
+        gate.release(); waitFor("lần này mất mạng") { !nav.busy }
+        assertTrue(nav.instruction!!, nav.instruction!!.contains("Internet")) // không quay lại chỉ dẫn cũ
+        next = fresh; gate.release()
+        nav.onLocation(east(40)); waitFor("tuyến mới") { nav.route === fresh }
+        assertFalse(nav.lost); assertTrue(nav.guiding); assertEquals("Rẽ trái vào đường mới", nav.instruction)
+        assertEquals(90.0, nav.progress!!.bearing, 2.0)
+    }
+
+    @Test fun reroutesWhenDrivingTheWrongWay() {
+        val maps = FakeMaps { straight }
+        val nav = navigator(maps)
+        nav.onLocation(at(21.01, 105.0, 0)); nav.select(goal)
+        waitFor("tuyến đường") { nav.route != null }
+        nav.startGuiding()
+        for (i in 0..4) nav.onLocation(at(21.01 - i * 0.0001, 105.0, 20L + i).apply { bearing = 180f })
+        assertEquals(1, maps.routes.get())
+        nav.onLocation(at(21.009, 105.0, 26).apply { bearing = 180f })
+        waitFor("tìm lại đường") { maps.routes.get() == 2 }
+        assertEquals(180f, maps.heading)
+    }
+
+    @Test fun canHandNavigationToGoogleMaps() {
+        app.core.start()
+        val c = Robolectric.buildActivity(MainActivity::class.java).setup(); val a = c.get()
+        app.core.nav.useGoogle = true
+        app.core.nav.select(goal); a.open(R.id.page_map); idle()
+        a.findViewById<View>(R.id.trip_go).performClick()
+        val sent = shadowOf(a).nextStartedActivity
+        assertEquals("com.google.android.apps.maps", sent.`package`); assertEquals("google.navigation:q=21.02,105.0&mode=d", sent.dataString)
+        assertNull(app.core.nav.destination)
+        c.pause().stop().destroy()
+    }
+
     @Test fun reportsNetworkFailureAndNoRoute() {
         val offline = navigator(FakeMaps { throw IOException() })
         offline.onLocation(at(21.0, 105.0, 0)); offline.select(goal)
@@ -91,6 +143,30 @@ class Android6Test {
         none.onLocation(at(21.0, 105.0, 0)); none.select(goal)
         waitFor("báo không có đường") { none.message != null }
         assertEquals("Không có đường ô tô tới đây", none.message)
+    }
+
+    /** Chưa chọn điểm đến: hiện tên đường đang đi, không hỏi máy chủ dồn dập. */
+    @Test fun namesTheRoadWhileDrivingFreely() {
+        val asked = java.util.Collections.synchronizedList(ArrayList<Float?>())
+        var answer: () -> String? = { "Đường Bạch Đằng" }
+        val nav = navigator(object : MapSource {
+            override fun search(text: String, near: LatLon?) = emptyList<Place>()
+            override fun route(from: LatLon, to: LatLon, heading: Float?) = straight
+            override fun road(at: LatLon, heading: Float?): String? { asked += heading; return answer() }
+        })
+        fun settle() { Thread.sleep(150); idle() }
+        nav.onLocation(at(21.0, 105.0, 1)); waitFor("tên đường") { nav.road == "Đường Bạch Đằng" }
+        nav.onLocation(at(21.0001, 105.0, 20)); settle(); assertEquals("mới đi 11 m", 1, asked.size)
+        nav.onLocation(at(21.002, 105.0, 22)); waitFor("đi xa thì hỏi lại") { asked.size == 2 }; settle()
+        nav.onLocation(at(21.004, 105.0, 25)); settle(); assertEquals("chưa đủ 10 giây", 2, asked.size)
+        answer = { "Đường Lê Duẩn" }
+        nav.onLocation(at(21.0023, 105.0, 40).apply { bearing = 90f }); waitFor("vừa rẽ") { nav.road == "Đường Lê Duẩn" }
+        assertEquals(90f, asked.last())
+        answer = { throw IOException("mất mạng") }
+        nav.onLocation(at(21.0033, 105.0, 60)); settle(); assertEquals("Đường Lê Duẩn", nav.road)
+        nav.onLocation(at(21.02, 105.0, 80)); waitFor("đi xa mà mất mạng thì bỏ tên cũ") { nav.road == null }
+        val before = asked.size
+        nav.select(goal); nav.onLocation(at(21.03, 105.0, 120)); settle(); assertEquals("đã có điểm đến", before, asked.size)
     }
 
     @Test fun cancelDiscardsLateRoute() {
@@ -151,6 +227,9 @@ class Android6Test {
 
         app.core.nav.onLocation(at(21.0278, 105.8342, 1).apply { elapsedRealtimeNanos = android.os.SystemClock.elapsedRealtimeNanos() }); idle()
         assertEquals("43", a.text(R.id.speed))
+        org.robolectric.util.ReflectionHelpers.setField(app.core.nav, "road", "Đường Bạch Đằng")
+        app.core.nav.onLocation(app.core.nav.location!!); idle()
+        assertEquals("Đường Bạch Đằng", a.text(R.id.nav_title)); assertTrue(a.text(R.id.nav_text).contains("Chạm để chọn điểm đến"))
         a.open(R.id.page_map); idle()
         val map = a.findViewById<org.osmdroid.views.MapView>(R.id.map)
         assertEquals(21.0278, map.mapCenter.latitude, 0.001)
@@ -332,6 +411,19 @@ class Android6Test {
         val weak = Fake(200); assertTrue(result(weak).text.startsWith("!")); assertEquals(10, weak.played)
         val silent = Fake(0); assertTrue("tiếng bụp lúc mở mic không được tính", result(silent).text.startsWith("✗")); assertEquals(0, silent.played)
         assertTrue(result(Fake(0, true)).text.contains("bận"))
+    }
+
+    @Test fun plateFromSettingsIsOnTheCar() {
+        app.core.start()
+        val c = Robolectric.buildActivity(MainActivity::class.java).setup(); val a = c.get()
+        assertEquals("", a.findViewById<DriveView>(R.id.drive).plate)
+        a.open(R.id.page_settings); idle()
+        a.findViewById<TextView>(R.id.set_plate).text = "51k-123.45 "
+        assertEquals("51K-123.45", a.findViewById<DriveView>(R.id.drive).plate)
+        c.pause().stop().destroy()
+        val again = Robolectric.buildActivity(MainActivity::class.java).setup() // mở lại vẫn còn
+        assertEquals("51K-123.45", again.get().findViewById<DriveView>(R.id.drive).plate)
+        again.pause().stop().destroy()
     }
 
     @Test fun micRowIsAlwaysInSettings() {

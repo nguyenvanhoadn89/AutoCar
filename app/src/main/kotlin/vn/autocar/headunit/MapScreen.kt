@@ -82,7 +82,7 @@ class MapScreen(private val a: Activity, private val nav: Navigator) {
             if (q.isEmpty()) openGoogleMaps() else google("geo:0,0?q=${Uri.encode(q)}")
         }
         results.setOnItemClickListener { l, _, i, _ -> choose((l.getItemAtPosition(i) as Row).place) }
-        v<View>(R.id.trip_go).setOnClickListener { if (nav.route == null) nav.findRoute() else { follow = true; nav.startGuiding() } }
+        v<View>(R.id.trip_go).setOnClickListener { if (nav.useGoogle && nav.destination != null) { if (openGoogleMaps()) nav.stop() } else if (nav.route == null) nav.findRoute() else { follow = true; nav.startGuiding() } }
         v<View>(R.id.trip_google).setOnClickListener { openGoogleMaps() }
         v<View>(R.id.trip_stop).setOnClickListener { nav.stop() }
     }
@@ -134,16 +134,18 @@ class MapScreen(private val a: Activity, private val nav: Navigator) {
         return open
     }
 
-    /** Mở Google Maps, dẫn đường luôn nếu đã chọn điểm đến. */
-    fun openGoogleMaps() {
+    /** Mở Google Maps, dẫn đường luôn nếu đã chọn điểm đến. false nếu đầu xe chưa cài. */
+    fun openGoogleMaps(): Boolean {
         val to = nav.destination?.at
-        if (to != null) google("google.navigation:q=${to.lat},${to.lon}&mode=d")
-        else a.packageManager.getLaunchIntentForPackage(GOOGLE_MAPS)?.let { a.startActivity(it) } ?: noGoogleMaps()
+        if (to != null) return google("google.navigation:q=${to.lat},${to.lon}&mode=d")
+        val app = a.packageManager.getLaunchIntentForPackage(GOOGLE_MAPS) ?: return noGoogleMaps()
+        a.startActivity(app)
+        return true
     }
 
     private fun google(uri: String) =
-        try { a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(GOOGLE_MAPS)) } catch (e: ActivityNotFoundException) { noGoogleMaps() }
-    private fun noGoogleMaps() = toast("Đầu xe chưa cài Google Maps")
+        try { a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(GOOGLE_MAPS)); true } catch (e: ActivityNotFoundException) { noGoogleMaps() }
+    private fun noGoogleMaps(): Boolean { toast("Đầu xe chưa cài Google Maps"); return false }
     private fun toast(s: String) = Toast.makeText(a, s, Toast.LENGTH_SHORT).show()
 
     fun setNight(on: Boolean) { map.overlayManager.tilesOverlay.run {
@@ -190,11 +192,11 @@ class MapScreen(private val a: Activity, private val nav: Navigator) {
         vis(R.id.trip, (dest != null || nav.message != null) && results.visibility != View.VISIBLE)
         vis(R.id.trip_go, dest != null && !nav.guiding && !nav.busy)
         vis(R.id.trip_google, dest != null)
-        v<TextView>(R.id.trip_go).text = if (route == null) "Tìm lại" else "Dẫn đường"
+        v<TextView>(R.id.trip_go).text = if (route == null && !nav.useGoogle) "Tìm lại" else "Dẫn đường"
         v<TextView>(R.id.trip_stop).text = if (nav.guiding) "Dừng" else if (dest == null) "Đóng" else "Huỷ"
-        v<View>(R.id.turn_icon).rotation = (p?.next?.angle ?: 0).toFloat()
-        v<TextView>(R.id.turn_distance).text = p?.let { Route.formatDistance(it.toNext) } ?: ""
-        v<TextView>(R.id.turn_text).text = if (nav.busy) "Đang tìm đường mới…" else p?.next?.text ?: ""
+        v<View>(R.id.turn_icon).rotation = (p?.next?.angle?.takeIf { !nav.lost } ?: 0).toFloat()
+        v<TextView>(R.id.turn_distance).text = p?.takeIf { !nav.lost }?.let { Route.formatDistance(it.toNext) } ?: ""
+        v<TextView>(R.id.turn_text).text = nav.instruction ?: ""
         v<TextView>(R.id.trip_name).text = dest?.name ?: nav.message ?: ""
         v<TextView>(R.id.trip_info).text = when {
             nav.busy && route == null -> "Đang tìm đường…"

@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 import kotlin.math.asin
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -27,6 +28,8 @@ data class Step(val along: Double, val text: String, val angle: Int = 0)
 data class Progress(
     val along: Double, val offRoute: Double, val remaining: Double, val remainingSec: Double,
     val next: Step?, val toNext: Double,
+    /** Hướng của tuyến tại chỗ xe, độ theo chiều kim đồng hồ từ hướng bắc. */
+    val bearing: Double = 0.0,
 )
 
 class Route(val points: List<LatLon>, val steps: List<Step>, val durationSec: Double) {
@@ -49,7 +52,12 @@ class Route(val points: List<LatLon>, val steps: List<Step>, val durationSec: Do
         val remaining = (length - along).coerceAtLeast(0.0)
         val next = steps.firstOrNull { it.along > along + 5 } ?: steps.lastOrNull()
         return Progress(along, best.second, remaining, if (length > 0) durationSec * remaining / length else 0.0,
-            next, ((next?.along ?: length) - along).coerceAtLeast(0.0))
+            next, ((next?.along ?: length) - along).coerceAtLeast(0.0), bearingAt(along))
+    }
+
+    private fun bearingAt(along: Double): Double {
+        val a = pointAt((along - 5).coerceAtMost(length - 10)); val b = pointAt((along + 5).coerceAtLeast(10.0))
+        return Math.toDegrees(atan2((b.lon - a.lon) * cos(Math.toRadians(a.lat)), b.lat - a.lat))
     }
 
     private fun pointAt(along: Double): LatLon {

@@ -114,6 +114,15 @@ class LogicTest {
         assertThrows(java.io.IOException::class.java) { MapService.parsePlaces("<html>") }
     }
 
+    @Test fun parsesRoadNames() {
+        assertEquals("Đường Bạch Đằng", MapService.parseRoad("""{"code":"Ok","waypoints":[{"name":"Đường Bạch Đằng","distance":4.2}]}"""))
+        assertNull(MapService.parseRoad("""{"code":"Ok","waypoints":[{"name":"","distance":4.2}]}"""))
+        assertNull("bãi đỗ xa đường", MapService.parseRoad("""{"code":"Ok","waypoints":[{"name":"Đường X","distance":180}]}"""))
+        assertEquals("Đường Y", MapService.parseAddress("""{"address":{"road":"Đường Y","city":"Đà Nẵng"}}"""))
+        assertNull(MapService.parseAddress("""{"error":"Unable to geocode"}"""))
+        assertThrows(java.io.IOException::class.java) { MapService.parseRoad("<html>") }
+    }
+
     @Test fun picksNewerReleaseWithApk() {
         assertTrue(Release.isNewer("1.10", "1.9")); assertFalse(Release.isNewer("1.0", "1.0")); assertTrue(Release.isNewer("1.0.1", "1.0"))
         val r = Release.parse("""{"tag_name":"v1.2","body":null,"assets":[{"name":"a.txt"},{"name":"AutoCar-1.2.apk","size":9,"digest":"sha256:ab","browser_download_url":"https://x"}]}""")!!

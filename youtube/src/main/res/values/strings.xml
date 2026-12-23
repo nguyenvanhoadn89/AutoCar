@@ -76,7 +76,7 @@
     <string name="yt_empty_favorites">Chưa có bài yêu thích. Chạm biểu tượng trái tim khi đang nghe để lưu bài.</string>
     <string name="yt_empty_queue">Hàng đợi đang trống. Chọn một bài để phát.</string>
     <string name="yt_quality_lowered">Video bị giật, đã hạ xuống %1$dp</string>
-    <string name="yt_embed_failed">Không mở được trình phát YouTube. Kiểm tra Internet, hoặc cập nhật Android System WebView trên đầu xe.</string>
+    <string name="yt_embed_failed">YouTube đang từ chối phát trên mạng này. Hãy thử lại sau ít phút hoặc đổi mạng.</string>
     <string name="yt_embed_not_allowed">YouTube không cho phát bài này trong app. Hãy chọn bài khác.</string>
     <string name="yt_embed_close">Đóng</string>
     <string name="yt_embed_previous">Bài trước</string>

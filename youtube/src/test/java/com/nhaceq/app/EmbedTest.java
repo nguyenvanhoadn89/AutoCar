@@ -108,6 +108,20 @@ public class EmbedTest {
         assertTrue(screen.get().isFinishing());
     }
 
+    /** Trang mở được nhưng bài không chạy: phải đóng lại và báo, không quay vòng mãi. */
+    @Test
+    public void officialPlayerThatNeverStartsIsClosed() throws Exception {
+        ActivityController<EmbedActivity> screen = Robolectric.buildActivity(EmbedActivity.class).setup();
+        EmbedPlayer a = screen.get().player;
+        waitFor(() -> ReflectionHelpers.getField(a, "controller") != null);
+        a.onReady();
+        a.onState(3, 0, 0);
+        assertTrue(NowPlaying.isPlaying());
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(26));
+        assertTrue(screen.get().isFinishing());
+        assertFalse(NowPlaying.isPlaying());
+    }
+
     @Test
     public void blockedSongOpensOfficialPlayerInsteadOfSkipping() throws Exception {
         Set<String> blocked = ReflectionHelpers.getStaticField(Youtube.class, "BLOCKED");

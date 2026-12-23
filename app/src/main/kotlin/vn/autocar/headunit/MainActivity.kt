@@ -280,11 +280,11 @@ class MainActivity : Activity(), EmbedPlayer.Host {
 
         val nav = car.nav
         val step = nav.progress?.takeIf { nav.guiding }
-        text(R.id.nav_title, step?.let { Route.formatDistance(it.toNext) } ?: nav.destination?.name ?: "Đi đâu?")
-        text(R.id.nav_text, step?.next?.text ?: if (nav.destination != null) "Chạm để xem đường đi và bắt đầu" else "Chạm để tìm địa điểm")
+        text(R.id.nav_title, step?.let { if (nav.lost) "Đi lệch đường" else Route.formatDistance(it.toNext) } ?: nav.destination?.name ?: nav.road ?: "Đi đâu?")
+        text(R.id.nav_text, nav.instruction ?: if (nav.destination != null) "Chạm để xem đường đi và bắt đầu" else if (nav.road != null) "Đang đi trên đường này · Chạm để chọn điểm đến" else "Chạm để tìm địa điểm")
         v<ImageView>(R.id.nav_icon).run {
             setImageResource(if (step != null) R.drawable.ic_turn else if (nav.destination != null) R.drawable.pin else R.drawable.ic_search)
-            rotation = (step?.next?.angle ?: 0).toFloat()
+            rotation = (step?.next?.angle?.takeIf { !nav.lost } ?: 0).toFloat()
         }
         show(R.id.eta, step != null)
         if (step != null) {
@@ -534,7 +534,17 @@ class MainActivity : Activity(), EmbedPlayer.Host {
         fun bind(id: Int, value: Boolean, set: (Boolean) -> Unit) = v<Switch>(id).run { isChecked = value; setOnCheckedChangeListener { _, on -> set(on) } }
         bind(R.id.set_mic, car.phoneMic) { car.phoneMic = it }
         bind(R.id.set_eq, car.systemEq) { car.systemEq = it; renderEq() }
+        v<DriveView>(R.id.drive).plate = car.plate
+        v<EditText>(R.id.set_plate).run {
+            setText(car.plate)
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(s: Editable) { car.plate = s.toString(); v<DriveView>(R.id.drive).plate = car.plate }
+            })
+        }
         bind(R.id.set_voice, car.nav.voice) { car.nav.voice = it }
+        bind(R.id.set_google_nav, car.nav.useGoogle) { car.nav.useGoogle = it }
         bind(R.id.set_boot, car.autoStart) { car.autoStart = it }
     }
 

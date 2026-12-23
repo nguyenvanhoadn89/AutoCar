@@ -92,10 +92,13 @@ class Core(val app: Application) {
     val nav = Navigator(app, Handler(Looper.getMainLooper()), object : MapSource {
         private val service by lazy { MapService(http) }
         override fun search(text: String, near: LatLon?) = service.search(text, near)
-        override fun route(from: LatLon, to: LatLon) = service.route(from, to)
+        override fun route(from: LatLon, to: LatLon, heading: Float?) = service.route(from, to, heading)
+        override fun road(at: LatLon, heading: Float?) = service.road(at, heading)
     }, ::changed)
     private val listeners = LinkedHashSet<() -> Unit>()
 
+    /** Biển số vẽ trên hình xe ở Trang chính; chỉ lưu trên đầu xe. Trống thì vẽ biển không chữ. */
+    var plate: String get() = prefs.getString("plate", "")!!; set(v) = prefs.edit().putString("plate", v.trim().uppercase()).apply()
     var autoStart: Boolean get() = prefs.getBoolean("boot", true); set(v) = prefs.edit().putBoolean("boot", v).apply()
     var phoneMic: Boolean get() = prefs.getBoolean("phone_mic", false); set(v) { prefs.edit().putBoolean("phone_mic", v).apply(); phone.applyCallPolicy() }
 

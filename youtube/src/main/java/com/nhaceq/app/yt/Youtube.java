@@ -83,13 +83,17 @@ public final class Youtube {
     }
 
     private static final class Streams {
+        /** Danh sách phát HLS, null nếu video không có. */
+        final String hls;
+        /** Null nếu không có luồng tải theo khúc. */
         final String audio;
         /** Luồng AAC dùng để tải về, null nếu video không có. */
         final String m4a;
         final List<VideoStream> videos;
         final long createdAt = System.nanoTime();
 
-        Streams(String audio, String m4a, List<VideoStream> videos) {
+        Streams(String hls, String audio, String m4a, List<VideoStream> videos) {
+            this.hls = hls;
             this.audio = audio;
             this.m4a = m4a;
             this.videos = videos;
@@ -308,9 +312,27 @@ public final class Youtube {
         return best == null ? "" : best.getUrl().replaceFirst("=w\\d+-h\\d+", "=w544-h544");
     }
 
+    /** Danh sách phát HLS. */
+    static String hlsUrl(String videoId) throws IOException {
+        String url = streams(videoId).hls;
+        if (url == null) {
+            throw new IOException("YouTube không cấp HLS cho " + videoId);
+        }
+        return url;
+    }
+
     /** Địa chỉ luồng âm thanh có chất lượng cao nhất. */
     public static String audioUrl(String videoId) throws IOException {
-        return streams(videoId).audio;
+        String url = streams(videoId).audio;
+        if (url == null) {
+            throw new UnavailableException("Không có luồng âm thanh cho " + videoId, null);
+        }
+        return url;
+    }
+
+    /** Lần sau phải xin địa chỉ mới: địa chỉ cũ hỏng, hoặc xe vừa đổi sang mạng khác. */
+    public static void forget(String videoId) {
+        STREAMS.remove(videoId);
     }
 
     /** Địa chỉ luồng AAC, định dạng mà mọi máy Android đều giải mã được. */
@@ -373,13 +395,43 @@ public final class Youtube {
         }
     }
 
+    interface Call<T> {
+        T run() throws IOException, ExtractionException;
+    }
+
+    interface Sleeper {
+        void sleep(long millis) throws InterruptedException;
+    }
+
+    private static final int MAX_BLOCKED = 4;
+
+    /** YouTube hay từ chối nhất thời trên mạng di động ("xác nhận không phải robot"); mỗi lần thử là một phiên mới. */
+    static <T> T patiently(Call<T> call, Sleeper sleeper) throws IOException, ExtractionException {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                return call.run();
+            } catch (SignInConfirmNotBotException | ReCaptchaException e) {
+                com.nhaceq.app.Diag.note("YouTube từ chối lần " + attempt + "/" + MAX_BLOCKED);
+                if (attempt == MAX_BLOCKED) {
+                    throw e;
+                }
+                try {
+                    sleeper.sleep(attempt * 1000L);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new InterruptedIOException();
+                }
+            }
+        }
+    }
+
     private static Streams loadStreams(String videoId) throws IOException {
         Streams cached = STREAMS.get(videoId);
         if (cached != null && System.nanoTime() - cached.createdAt < URL_TTL_NANOS) {
             return cached;
         }
         try {
-            StreamExtractor extractor = fetch(videoId);
+            StreamExtractor extractor = patiently(() -> HttpDownloader.streamsOnly(() -> fetch(videoId)), Thread::sleep);
             AudioStream audio = null;
             AudioStream m4a = null;
             for (AudioStream stream : extractor.getAudioStreams()) {
@@ -394,7 +446,9 @@ public final class Youtube {
                     m4a = stream;
                 }
             }
-            if (audio == null) {
+            String hls = extractor.getHlsUrl();
+            hls = hls == null || hls.isEmpty() ? null : hls;
+            if (audio == null && hls == null) {
                 throw new UnavailableException("Không có luồng âm thanh cho " + videoId, null);
             }
             List<VideoStream> videos = new ArrayList<>();
@@ -403,7 +457,7 @@ public final class Youtube {
                     videos.add(stream);
                 }
             }
-            Streams streams = new Streams(audio.getContent(),
+            Streams streams = new Streams(hls, audio == null ? null : audio.getContent(),
                     m4a == null ? null : m4a.getContent(), videos);
             STREAMS.put(videoId, streams);
             BLOCKED.remove(videoId);
@@ -426,7 +480,7 @@ public final class Youtube {
         if (cached == null) {
             return;
         }
-        boolean current = cached.audio.equals(failedUrl) || failedUrl.equals(cached.m4a);
+        boolean current = failedUrl.equals(cached.audio) || failedUrl.equals(cached.m4a);
         for (VideoStream stream : cached.videos) {
             current |= stream.getContent().equals(failedUrl);
         }

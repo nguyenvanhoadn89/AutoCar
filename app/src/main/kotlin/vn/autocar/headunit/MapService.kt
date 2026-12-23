@@ -8,6 +8,7 @@ import okhttp3.Request
 import org.conscrypt.Conscrypt
 import org.json.JSONArray
 import org.json.JSONException
+import org.json.JSONObject
 import java.io.IOException
 import java.security.KeyStore
 import java.security.cert.CertificateException
@@ -71,8 +72,10 @@ fun client(ssl: SSLContext, trust: X509TrustManager): OkHttpClient = OkHttpClien
 
 interface MapSource {
     fun search(text: String, near: LatLon?): List<Place>
-    /** null nếu không có đường ô tô. */
-    fun route(from: LatLon, to: LatLon): Route?
+    /** null nếu không có đường ô tô. [heading]: hướng xe đang chạy, để tuyến đi tiếp phía trước thay vì bắt quay đầu. */
+    fun route(from: LatLon, to: LatLon, heading: Float? = null): Route?
+    /** Tên đường tại chỗ xe đứng; [heading] là hướng xe chạy, null khi đứng yên. null nếu không có tên. */
+    fun road(at: LatLon, heading: Float?): String?
 }
 
 /** Tìm địa điểm (Nominatim) và tìm đường (OSRM) trên dữ liệu OpenStreetMap. Các hàm chặn luồng gọi. */
@@ -86,18 +89,32 @@ class MapService(private val http: OkHttpClient) : MapSource {
         return parsePlaces(get(url.build().toString()))
     }
 
-    override fun route(from: LatLon, to: LatLon): Route? {
+    override fun route(from: LatLon, to: LatLon, heading: Float?): Route? {
+        // Không có đường nào theo hướng xe, hoặc máy chủ chọn nhầm hẻm ở xa chỉ vì nó đúng hướng, thì tìm như bình thường.
+        if (heading != null) find(from, to, "&bearings=${heading.toInt().mod(360)},60;")?.takeIf { it.points.first().distanceTo(from) < 60 }?.let { return it }
+        return find(from, to, "")
+    }
+
+    private fun find(from: LatLon, to: LatLon, extra: String): Route? {
         val path = "%.6f,%.6f;%.6f,%.6f".format(Locale.US, from.lon, from.lat, to.lon, to.lat)
-        val query = "?overview=full&geometries=geojson&steps=true"
+        val query = "?overview=full&geometries=geojson&steps=true$extra"
         val json = try { get("https://router.project-osrm.org/route/v1/driving/$path$query") }
         catch (e: IOException) { get("https://routing.openstreetmap.de/routed-car/route/v1/driving/$path$query") }
         return try { Route.fromOsrm(json) } catch (e: JSONException) { throw IOException("Máy chủ trả dữ liệu sai", e) }
     }
 
+    override fun road(at: LatLon, heading: Float?): String? {
+        // Hướng xe giúp không nhầm sang đường cắt ngang ở ngã tư.
+        val bearing = heading?.let { "&bearings=${it.toInt().mod(360)},40" } ?: ""
+        val name = try { parseRoad(get("https://router.project-osrm.org/nearest/v1/driving/%.6f,%.6f?number=1".format(Locale.US, at.lon, at.lat) + bearing)) }
+        catch (e: IOException) { null }
+        return name ?: parseAddress(get("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&accept-language=vi&lat=%.6f&lon=%.6f".format(Locale.US, at.lat, at.lon)))
+    }
+
     private fun get(url: String): String =
         http.newCall(Request.Builder().url(url).header("User-Agent", USER_AGENT).build()).execute().use {
             val body = it.body?.string() ?: ""
-            if (it.code == 400 && "NoRoute" in body) return body // OSRM báo không có đường bằng mã 400
+            if (it.code == 400 && ("NoRoute" in body || "NoSegment" in body)) return body // OSRM báo không có đường bằng mã 400
             if (!it.isSuccessful) throw IOException("HTTP ${it.code}")
             body
         }
@@ -105,6 +122,15 @@ class MapService(private val http: OkHttpClient) : MapSource {
     companion object {
         /** Chính sách của OpenStreetMap yêu cầu mỗi ứng dụng tự nhận diện. */
         const val USER_AGENT = "AutoCarHeadUnit/1.0"
+
+        /** Đường ô tô gần nhất theo OSRM; xa quá thì xe đang ở bãi đỗ hoặc đường chưa có trên bản đồ. */
+        fun parseRoad(json: String): String? = try {
+            JSONObject(json).getJSONArray("waypoints").getJSONObject(0).takeIf { it.optDouble("distance", 0.0) < 50 }?.optString("name")?.ifBlank { null }
+        } catch (e: JSONException) { throw IOException("Máy chủ trả dữ liệu sai", e) }
+
+        fun parseAddress(json: String): String? = try {
+            JSONObject(json).optJSONObject("address")?.optString("road")?.ifBlank { null }
+        } catch (e: JSONException) { throw IOException("Máy chủ trả dữ liệu sai", e) }
 
         fun parsePlaces(json: String): List<Place> = try {
             val a = JSONArray(json)

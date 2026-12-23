@@ -57,6 +57,9 @@ final class PlayerConnection {
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 return;
             }
+            if (item != null && Rescue.isRetrying(item.mediaId)) {
+                return;
+            }
             Toast.makeText(context, R.string.yt_error_playback, Toast.LENGTH_LONG).show();
         }
     };

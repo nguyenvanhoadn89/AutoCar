@@ -20,6 +20,7 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.audio.AudioSink;
 import androidx.media3.exoplayer.audio.DefaultAudioSink;
 import androidx.media3.exoplayer.drm.DrmSessionManagerProvider;
+import androidx.media3.exoplayer.hls.HlsMediaSource;
 import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.exoplayer.source.MergingMediaSource;
 import androidx.media3.exoplayer.source.ProgressiveMediaSource;
@@ -32,6 +33,7 @@ import com.google.common.util.concurrent.ListenableFuture;
 import com.nhaceq.app.eq.EqStore;
 import com.nhaceq.app.yt.Youtube;
 import com.nhaceq.app.yt.YoutubeDataSource;
+import com.nhaceq.app.yt.YoutubeHls;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -51,6 +53,7 @@ public final class PlayerService extends MediaSessionService {
 
     private MediaSession session;
     private AutoPlay autoPlay;
+    private Rescue rescue;
     private int consecutiveErrors;
 
     @Override
@@ -98,6 +101,9 @@ public final class PlayerService extends MediaSessionService {
                 }
                 boolean broken = error.getCause() instanceof Youtube.UnavailableException
                         || item != null && Track.isLocal(item.mediaId);
+                if (!broken && rescue.recover(error.getErrorCodeName())) {
+                    return;
+                }
                 if (broken
                         && player.hasNextMediaItem()
                         && ++consecutiveErrors < MAX_CONSECUTIVE_ERRORS) {
@@ -108,6 +114,8 @@ public final class PlayerService extends MediaSessionService {
         });
         player.addAnalyticsListener(new SmoothVideo(this, player));
         NowPlaying.attach(player);
+        rescue = new Rescue(this, player, this::reloadQueue);
+        player.addListener(rescue);
         autoPlay = new AutoPlay(player, Youtube::mix);
         player.addListener(autoPlay);
         session = new MediaSession.Builder(this, player)
@@ -145,8 +153,8 @@ public final class PlayerService extends MediaSessionService {
 
     /** Mở lại hàng đợi theo chế độ mới, giữ nguyên bài và vị trí đang phát. */
     private void reloadQueue() {
-        Player player = session.getPlayer();
-        if (player.getMediaItemCount() == 0) {
+        Player player = session == null ? null : session.getPlayer();
+        if (player == null || player.getMediaItemCount() == 0) {
             return;
         }
         List<MediaItem> items = new ArrayList<>();
@@ -162,6 +170,7 @@ public final class PlayerService extends MediaSessionService {
         NowPlaying.attach(null);
         PlaybackSettings.prefs(this).unregisterOnSharedPreferenceChangeListener(settingsListener);
         autoPlay.release();
+        rescue.release();
         session.getPlayer().release();
         session.release();
         super.onDestroy();
@@ -184,8 +193,13 @@ public final class PlayerService extends MediaSessionService {
             if (Track.isLocal(item.mediaId)) {
                 return files.createMediaSource(item);
             }
+            boolean withVideo = PlaybackSettings.isVideo(context);
+            if (Rescue.usesHls(item.mediaId)) {
+                return new HlsMediaSource.Factory(new YoutubeHls.Factory(
+                        withVideo ? PlaybackSettings.quality(context) : 0)).createMediaSource(item);
+            }
             MediaSource audio = factory.createMediaSource(item);
-            if (!PlaybackSettings.isVideo(context)) {
+            if (!withVideo) {
                 return audio;
             }
             MediaSource video = factory.createMediaSource(item.buildUpon()

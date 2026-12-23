@@ -37,6 +37,8 @@ public final class EmbedPlayer implements NowPlaying.Embed {
     }
 
     private static final long LOAD_TIMEOUT_MS = 30_000;
+    /** Trang đã mở mà bài vẫn không chạy. */
+    private static final long START_TIMEOUT_MS = 25_000;
     private static final int MAX_ERRORS = 3;
     // Trạng thái của IFrame API
     private static final int ENDED = 0;
@@ -156,6 +158,11 @@ public final class EmbedPlayer implements NowPlaying.Embed {
         }
     }
 
+    private final Runnable notStarted = () -> {
+        Diag.note("trình phát chính thức mở được nhưng bài không chạy, trạng thái " + this.state);
+        fail(R.string.yt_embed_failed);
+    };
+
     void onReady() {
         ready = true;
         loadCurrent();
@@ -170,6 +177,7 @@ public final class EmbedPlayer implements NowPlaying.Embed {
         positionMs = (long) (position * 1000);
         durationMs = (long) (duration * 1000);
         if (value == PLAYING) {
+            main.removeCallbacks(notStarted);
             errors = 0;
         }
         NowPlaying.changed();
@@ -233,6 +241,8 @@ public final class EmbedPlayer implements NowPlaying.Embed {
             controller.stop();
         }
         TrackStore.get(activity).addRecent(Track.fromMediaItem(item));
+        main.removeCallbacks(notStarted);
+        main.postDelayed(notStarted, START_TIMEOUT_MS);
         run(String.format(Locale.ROOT, "load('%s', %d)", loadedId.replaceAll("[^\\w-]", ""), positionMs / 1000));
         NowPlaying.changed();
     }
@@ -267,6 +277,7 @@ public final class EmbedPlayer implements NowPlaying.Embed {
 
     @Override
     public void pause() {
+        main.removeCallbacks(notStarted);
         run("player.pauseVideo()");
     }
 

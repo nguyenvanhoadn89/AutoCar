@@ -16,10 +16,10 @@ App tự báo khi có bản mới, hoặc bấm **Cài đặt > Kiểm tra cập
 
 ## Tính năng
 
-- **Trang chính**: cảnh ô tô chạy trên con đường uốn theo tuyến thật phía trước, tốc độ GPS, chỗ rẽ tiếp theo, giờ đến, nhạc
+- **Trang chính**: cảnh ô tô chạy trên con đường uốn theo tuyến thật phía trước, tốc độ GPS, chỗ rẽ tiếp theo, giờ đến, nhạc; tên đường đang đi khi chưa chọn điểm đến; biển số trên hình xe nhập trong Cài đặt
 - **Bản đồ**: vị trí xe với biểu tượng ô tô, tìm địa điểm, nhấn giữ để chọn điểm, chỉ đường từng chỗ rẽ, tự tìm lại
   đường khi đi lệch, xoay theo hướng xe, giọng đọc nếu máy có bộ đọc tiếng Việt
-- **Google Maps**: chuyển điểm đến sang app Google Maps đã cài trên xe bằng một nút bấm
+- **Google Maps**: chuyển điểm đến sang app Google Maps đã cài trên xe bằng một nút bấm, hoặc bật "Dẫn đường bằng Google Maps" trong Cài đặt để luôn dùng
 - **Nhạc từ điện thoại**: phát, dừng, chuyển bài, dùng được phím trên vô lăng; hiện tên bài nếu firmware của xe hỗ trợ
 - **Nhạc trong ổ đĩa**: bộ nhớ trong, thẻ nhớ và ổ USB, xếp theo từng thư mục
 - **EQ dùng chung** cho YouTube, ổ đĩa và nhạc điện thoại (nhạc điện thoại phải bật thêm trong Cài đặt, vì có đầu xe bị ù): 10 băng tần, 12 mẫu có sẵn (Bolero, Pop, Rock, EDM...), bass,
@@ -54,7 +54,7 @@ không tải được MP3/M4A.
 
 ## Quyền riêng tư
 
-Từ khoá tìm kiếm, vị trí xe và điểm đến được gửi tới các máy chủ OpenStreetMap (Nominatim, OSRM) để tìm địa điểm và
+Từ khoá tìm kiếm, vị trí xe (kể cả khi chưa chọn điểm đến, để hiện tên đường) và điểm đến được gửi tới các máy chủ OpenStreetMap (Nominatim, OSRM) để tìm địa điểm và
 đường đi. Tab YouTube gọi thẳng YouTube và Google, chỉ xin quyền xem playlist. App không có máy chủ riêng và không thu thập gì khác.
 
 ## Build

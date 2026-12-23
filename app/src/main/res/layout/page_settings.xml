@@ -22,6 +22,11 @@
         </LinearLayout>
         <LinearLayout style="@style/SettingsCard">
             <TextView style="@style/Heading" android:text="Khi lái xe" android:layout_marginBottom="4dp" />
+            <!-- focusable: để ô nhập không tự bật bàn phím khi mở trang -->
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:focusable="true" android:focusableInTouchMode="true">
+                <TextView style="@style/T" android:textSize="18sp" android:text="Biển số xe" android:layout_marginRight="16dp" />
+                <EditText android:id="@+id/set_plate" android:layout_width="240dp" android:layout_height="52dp" android:background="@drawable/field" android:paddingLeft="16dp" android:paddingRight="16dp" android:textColor="@color/text" android:textColorHint="@color/dim" android:textSize="20sp" android:hint="VD: 51K-123.45" android:singleLine="true" android:maxLength="12" android:inputType="textCapCharacters|textNoSuggestions" android:imeOptions="actionDone|flagNoExtractUi" />
+            </LinearLayout>
             <Switch android:id="@+id/set_mic" style="@style/Check" android:text="Nghe và nói cuộc gọi trên điện thoại (tắt: qua loa, mic của xe)" />
             <LinearLayout android:id="@+id/set_volume_row" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="4dp">
                 <TextView android:id="@+id/set_volume_down" style="@style/Btn" android:text="Loa −" />
@@ -38,6 +43,7 @@
             <ProgressBar android:id="@+id/set_mic_bar" style="?android:attr/progressBarStyleHorizontal" android:progressDrawable="@drawable/bar" android:max="100" android:layout_width="match_parent" android:layout_height="8dp" android:minHeight="8dp" android:layout_marginTop="10dp" android:visibility="gone" />
             <TextView android:id="@+id/set_mic_result" style="@style/T" android:textSize="18sp" android:maxLines="3" android:layout_marginTop="8dp" android:layout_marginBottom="8dp" android:visibility="gone" />
             <Switch android:id="@+id/set_eq" style="@style/Check" android:text="Chỉnh EQ cả nhạc Bluetooth (tắt nếu nhạc bị ù)" />
+            <Switch android:id="@+id/set_google_nav" style="@style/Check" android:text="Dẫn đường bằng Google Maps" />
             <Switch android:id="@+id/set_voice" style="@style/Check" android:text="Đọc chỉ dẫn đường" />
             <Switch android:id="@+id/set_boot" style="@style/Check" android:text="Tự mở khi nổ máy" />
         </LinearLayout>
