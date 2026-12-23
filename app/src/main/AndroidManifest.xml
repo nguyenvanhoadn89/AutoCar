@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
-    <!-- osmdroid lưu ảnh bản đồ trong bộ nhớ riêng của app, không cần quyền bộ nhớ ngoài -->
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove" />
+    <!-- Chỉ để tải nhạc YouTube về máy, xin quyền khi bấm tải. osmdroid lưu ảnh bản đồ trong bộ nhớ riêng của app. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" tools:replace="android:maxSdkVersion" />
     <queries><package android:name="com.google.android.apps.maps" /></queries>
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
@@ -17,7 +18,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
-    <application android:name=".CarApp" android:label="AutoCar" android:icon="@drawable/ic_app"
+    <application android:name=".CarApp" android:label="AutoCar" android:icon="@mipmap/ic_launcher"
         android:allowBackup="false" android:hardwareAccelerated="true" android:theme="@style/AppTheme">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
             android:screenOrientation="sensorLandscape" android:windowSoftInputMode="adjustResize"
@@ -27,6 +28,8 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".CrashActivity" android:exported="false" android:process=":crash" android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
         <service android:name=".CarService" android:exported="false" />
         <receiver android:name=".InstallReceiver" android:exported="false" />
         <receiver android:name=".BootReceiver" android:exported="true">

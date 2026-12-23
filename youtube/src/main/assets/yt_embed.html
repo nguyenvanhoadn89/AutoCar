@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<style>html, body, #player { margin: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }</style>
+</head>
+<body>
+<div id="player"></div>
+<script>
+// Trình phát nhúng chính thức: https://developers.google.com/youtube/iframe_api_reference
+var player, state = -1;
+function report() { App.onState(state, player.getCurrentTime() || 0, player.getDuration() || 0); }
+function onYouTubeIframeAPIReady() {
+  player = new YT.Player('player', {
+    width: '100%', height: '100%',
+    playerVars: { autoplay: 1, playsinline: 1, rel: 0, fs: 0, origin: location.origin },
+    events: {
+      onReady: function () { App.onReady(); setInterval(report, 1000); },
+      onStateChange: function (e) { state = e.data; report(); },
+      onError: function (e) { App.onError(e.data); }
+    }
+  });
+}
+function load(id, seconds) { state = -1; player.loadVideoById(id, seconds); }
+</script>
+<script src="https://www.youtube.com/iframe_api"></script>
+</body>
+</html>

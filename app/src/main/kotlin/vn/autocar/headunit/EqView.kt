@@ -3,68 +3,88 @@ package vn.autocar.headunit
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
-import kotlin.math.abs
+import com.nhaceq.app.eq.EqConfig
+import java.util.Locale
 import kotlin.math.roundToInt
 
-/** Các cần gạt EQ và đường cong nối giữa chúng. */
+/** Mười cần gạt EQ và đường cong nối giữa chúng. */
 class EqView(c: Context, a: AttributeSet?) : View(c, a) {
-    var onChange: ((Int, Float) -> Unit)? = null
-    private var centers = DoubleArray(0)
-    private var gains = FloatArray(0)
-    private var max = 12f
+    var onChange: ((FloatArray) -> Unit)? = null
+    private var gains = FloatArray(EqConfig.BANDS)
     private var band = -1
     private val d = resources.displayMetrics.density
     private val accent = c.getColor(R.color.accent)
+    private val dim = c.getColor(R.color.dim)
     private val track = Paint(1).apply { color = c.getColor(R.color.raised); strokeWidth = 6 * d; strokeCap = Paint.Cap.ROUND }
+    private val zero = Paint(1).apply { color = c.getColor(R.color.line); strokeWidth = d }
     private val curve = Paint(1).apply { color = accent; strokeWidth = 3 * d; style = Paint.Style.STROKE }
+    private val area = Paint(1)
     private val knob = Paint(1).apply { color = accent }
-    private val label = Paint(1).apply { color = c.getColor(R.color.dim); textSize = 14 * resources.displayMetrics.scaledDensity; textAlign = Paint.Align.CENTER }
+    private val hole = Paint(1).apply { color = c.getColor(R.color.surface) }
+    private val label = Paint(1).apply { textSize = 13 * resources.displayMetrics.density; textAlign = Paint.Align.CENTER }
     private val path = Path()
 
-    fun show(centers: DoubleArray, gains: FloatArray, max: Float, on: Boolean) {
-        this.centers = centers; this.gains = gains; this.max = max
+    fun show(gains: FloatArray, on: Boolean) {
+        this.gains = gains
         alpha = if (on) 1f else 0.4f
         invalidate()
     }
 
     private val top get() = 34 * d
     private val bottom get() = height - 34 * d
-    private fun x(i: Int) = width * (i + 0.5f) / centers.size
-    private fun y(g: Float) = (top + bottom) / 2 - g / max * (bottom - top) / 2
+    private fun x(i: Int) = width * (i + 0.5f) / gains.size
+    private fun y(g: Float) = (top + bottom) / 2 - g / MAX * (bottom - top) / 2
+
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
+        val soft = Color.argb(70, Color.red(accent), Color.green(accent), Color.blue(accent))
+        area.shader = LinearGradient(0f, top, 0f, bottom, soft, soft and 0xFFFFFF, Shader.TileMode.CLAMP)
+    }
 
     override fun onDraw(c: Canvas) {
-        if (centers.isEmpty()) return
+        c.drawLine(0f, y(0f), width.toFloat(), y(0f), zero)
+        for (i in gains.indices) c.drawLine(x(i), top, x(i), bottom, track)
         path.reset()
-        for (i in centers.indices) {
-            c.drawLine(x(i), top, x(i), bottom, track)
-            if (i == 0) path.moveTo(x(0), y(gains[0]))
-            else { val m = (x(i - 1) + x(i)) / 2; path.cubicTo(m, y(gains[i - 1]), m, y(gains[i]), x(i), y(gains[i])) }
-        }
+        path.moveTo(x(0), y(gains[0]))
+        for (i in 1 until gains.size) { val m = (x(i - 1) + x(i)) / 2; path.cubicTo(m, y(gains[i - 1]), m, y(gains[i]), x(i), y(gains[i])) }
         c.drawPath(path, curve)
-        for (i in centers.indices) {
-            c.drawCircle(x(i), y(gains[i]), 13 * d, knob)
-            val hz = centers[i]
-            c.drawText(if (hz >= 1000) "${(hz / 100).roundToInt() / 10.0}k".replace(".0k", "k") else "${hz.roundToInt()}", x(i), height - 8 * d, label)
-            c.drawText("%+d".format(gains[i].roundToInt()), x(i), 18 * d, label)
+        path.lineTo(x(gains.size - 1), bottom); path.lineTo(x(0), bottom); path.close()
+        c.drawPath(path, area)
+        for (i in gains.indices) {
+            val r = (if (i == band) 15 else 12) * d
+            c.drawCircle(x(i), y(gains[i]), r, knob)
+            c.drawCircle(x(i), y(gains[i]), r * 0.42f, hole)
+            val hz = EqConfig.FREQUENCIES[i]
+            label.color = if (i == band) accent else dim
+            c.drawText(if (hz >= 1000) "${hz / 1000}k" else "$hz", x(i), height - 8 * d, label)
+            c.drawText(db(gains[i]), x(i), 18 * d, label)
         }
     }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        if (centers.isEmpty()) return false
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { band = (e.x / width * centers.size).toInt().coerceIn(centers.indices); parent.requestDisallowInterceptTouchEvent(true) }
+            MotionEvent.ACTION_DOWN -> { band = (e.x / width * gains.size).toInt().coerceIn(gains.indices); parent.requestDisallowInterceptTouchEvent(true) }
             MotionEvent.ACTION_MOVE -> {}
-            else -> { band = -1; return true }
+            else -> { band = -1; invalidate(); return true }
         }
-        var g = ((top + bottom) / 2 - e.y) / ((bottom - top) / 2) * max
-        if (abs(g) < 0.6f) g = 0f // dễ trả về 0 dB
-        onChange?.invoke(band, g.coerceIn(-max, max))
+        val g = ((top + bottom) / 2 - e.y) / ((bottom - top) / 2) * MAX
+        val changed = gains.copyOf().also { it[band] = ((g * 2).roundToInt() / 2f).coerceIn(-MAX, MAX) }
+        gains = changed; invalidate()
+        onChange?.invoke(changed)
         return true
+    }
+
+    companion object {
+        private const val MAX = EqConfig.MAX_GAIN
+        /** +3, -1.5, 0 */
+        fun db(g: Float) = if (g == 0f) "0" else if (g % 1f == 0f) "%+d".format(g.toInt()) else "%+.1f".format(Locale.ROOT, g)
     }
 }

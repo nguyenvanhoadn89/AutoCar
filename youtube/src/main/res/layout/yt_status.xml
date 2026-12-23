@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Đang tải, trống hoặc lỗi; dùng cho từng hàng ngang và cho danh sách dọc -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="center" android:gravity="center" android:orientation="vertical" android:paddingStart="40dp" android:paddingEnd="40dp">
+        <TextView android:id="@+id/yt_message" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:textColor="@color/yt_text_secondary" android:textSize="16sp" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/yt_action" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/yt_retry" />
+    </LinearLayout>
+    <ProgressBar android:id="@+id/yt_progress" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" />
+</FrameLayout>

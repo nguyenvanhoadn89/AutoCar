@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/black">
+
+    <androidx.media3.ui.PlayerView
+        android:id="@+id/video"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        app:use_controller="false" />
+
+    <!-- Lớp trong suốt nhận cú chạm và vuốt -->
+    <View
+        android:id="@+id/touch"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@string/yt_video_gestures" />
+
+    <ImageButton
+        android:id="@+id/back"
+        style="@style/yt_IconButton"
+        android:contentDescription="@string/yt_back"
+        android:src="@drawable/yt_ic_back" />
+
+    <LinearLayout
+        android:id="@+id/toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:background="@color/yt_video_overlay"
+        android:clickable="true"
+        android:focusable="false"
+        android:orientation="vertical"
+        android:paddingTop="8dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp">
+
+            <TextView
+                android:id="@+id/title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/yt_text_primary"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/artist"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="16dp"
+                android:ellipsize="end"
+                android:maxWidth="200dp"
+                android:maxLines="1"
+                android:textColor="@color/yt_text_secondary"
+                android:textSize="14sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp">
+
+            <TextView
+                android:id="@+id/position"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="0:00"
+                android:textColor="@color/yt_text_secondary"
+                android:textSize="13sp" />
+
+            <SeekBar
+                android:id="@+id/seek"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:minHeight="32dp" />
+
+            <TextView
+                android:id="@+id/duration"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="0:00"
+                android:textColor="@color/yt_text_secondary"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp">
+            <ImageButton
+                android:id="@+id/favorite"
+                style="@style/yt_IconButton"
+                android:contentDescription="@string/yt_add_favorite"
+                android:src="@drawable/yt_ic_heart_outline" />
+            <ImageButton
+                android:id="@+id/download"
+                style="@style/yt_IconButton"
+                android:contentDescription="@string/yt_download"
+                android:src="@drawable/yt_ic_download" />
+
+            <ImageButton
+                android:id="@+id/shuffle"
+                style="@style/yt_IconButton"
+                android:contentDescription="@string/yt_shuffle"
+                android:src="@drawable/yt_ic_shuffle" />
+
+            <Space
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+            <ImageButton
+                android:id="@+id/previous"
+                style="@style/yt_IconButton"
+                android:contentDescription="@string/yt_previous"
+                android:src="@drawable/yt_ic_previous" />
+
+            <FrameLayout
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent">
+
+                <ImageButton
+                    android:id="@+id/play"
+                    style="@style/yt_IconButton"
+                    android:contentDescription="@string/yt_play"
+                    android:src="@drawable/yt_ic_play" />
+
+                <ProgressBar
+                    android:id="@+id/buffering"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:visibility="invisible" />
+            </FrameLayout>
+            <ImageButton
+                android:id="@+id/next"
+                style="@style/yt_IconButton"
+                android:contentDescription="@string/yt_next"
+                android:src="@drawable/yt_ic_next" />
+
+            <Space
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+            <ImageButton
+                android:id="@+id/repeat"
+                style="@style/yt_IconButton"
+                android:contentDescription="@string/yt_repeat"
+                android:src="@drawable/yt_ic_repeat" />
+            <ImageButton
+                android:id="@+id/eq_button"
+                style="@style/yt_IconButton"
+                android:contentDescription="@string/yt_equalizer"
+                android:src="@drawable/yt_ic_equalizer" />
+            <ImageButton
+                android:id="@+id/exit_fullscreen"
+                style="@style/yt_IconButton"
+                android:contentDescription="@string/yt_exit_fullscreen"
+                android:src="@drawable/yt_ic_fullscreen_exit" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:id="@+id/suggestions"
+            android:layout_width="match_parent"
+            android:layout_height="136dp"
+            android:visibility="gone">
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/suggestions_list"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clipToPadding="false"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp" />
+
+            <ProgressBar
+                android:id="@+id/suggestions_loading"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:visibility="gone" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/suggestions_error"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:text="@string/yt_suggestions_retry"
+                android:visibility="gone" />
+        </FrameLayout>
+    </LinearLayout>
+</FrameLayout>

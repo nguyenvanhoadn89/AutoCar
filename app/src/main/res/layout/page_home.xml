@@ -12,7 +12,7 @@
         </LinearLayout>
 
         <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="bottom|left" android:layout_marginLeft="8dp" android:layout_marginBottom="8dp" android:paddingLeft="14dp" android:paddingRight="14dp" android:paddingTop="6dp" android:paddingBottom="8dp" android:background="@drawable/chip" android:orientation="vertical">
-            <TextView android:id="@+id/speed" style="@style/T" android:textSize="68sp" android:fontFamily="sans-serif-light" android:includeFontPadding="false" android:text="--" />
+            <TextView android:id="@+id/speed" style="@style/T" android:textSize="@dimen/speed" android:fontFamily="sans-serif-light" android:includeFontPadding="false" android:text="--" />
             <TextView style="@style/T.Dim" android:text="km/h" />
         </LinearLayout>
         <LinearLayout android:id="@+id/eta" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="bottom|right" android:layout_marginRight="8dp" android:layout_marginBottom="8dp" android:paddingLeft="14dp" android:paddingRight="14dp" android:paddingTop="6dp" android:paddingBottom="8dp" android:background="@drawable/chip" android:gravity="right" android:orientation="vertical">
@@ -22,25 +22,33 @@
         </LinearLayout>
     </FrameLayout>
 
-    <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:padding="14dp">
-        <TextView android:id="@+id/clock" style="@style/T" android:textSize="50sp" android:fontFamily="sans-serif-light" android:includeFontPadding="false" />
-        <TextView android:id="@+id/date" style="@style/T.Dim" android:textSize="16sp" />
-        <TextView android:id="@+id/phone_status" style="@style/T.Dim" android:layout_marginTop="6dp" android:maxLines="2" />
-
-        <LinearLayout android:id="@+id/home_media" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="12dp" android:layout_marginBottom="12dp" android:orientation="vertical" android:gravity="center_vertical" android:padding="16dp" android:background="@drawable/card" android:clickable="true" android:focusable="true">
-            <TextView android:id="@+id/home_title" style="@style/T" android:textSize="21sp" android:fontFamily="sans-serif-medium" />
-            <TextView android:id="@+id/home_artist" style="@style/T.Dim" android:layout_marginTop="2dp" />
-            <ProgressBar android:id="@+id/home_progress" style="?android:attr/progressBarStyleHorizontal" android:progressDrawable="@drawable/bar" android:layout_width="match_parent" android:layout_height="5dp" android:minHeight="5dp" android:layout_marginTop="14dp" android:layout_marginBottom="14dp" />
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center">
-                <ImageView android:id="@+id/home_prev" android:layout_width="56dp" android:layout_height="56dp" android:padding="14dp" android:src="@drawable/ic_prev" android:background="@drawable/round" android:contentDescription="Bài trước" />
-                <ImageView android:id="@+id/home_play" android:layout_width="68dp" android:layout_height="68dp" android:padding="17dp" android:layout_marginLeft="16dp" android:layout_marginRight="16dp" android:src="@drawable/ic_play" android:tint="#14181C" android:background="@drawable/round_accent" android:contentDescription="Phát hoặc tạm dừng" />
-                <ImageView android:id="@+id/home_next" android:layout_width="56dp" android:layout_height="56dp" android:padding="14dp" android:src="@drawable/ic_next" android:background="@drawable/round" android:contentDescription="Bài sau" />
+    <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:padding="@dimen/page_pad">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:baselineAligned="false">
+            <TextView android:id="@+id/clock" style="@style/T" android:layout_width="wrap_content" android:textSize="@dimen/clock" android:fontFamily="sans-serif-light" android:includeFontPadding="false" />
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:layout_marginLeft="12dp">
+                <TextView android:id="@+id/date" style="@style/T.Dim" android:textSize="@dimen/date" android:textColor="@color/text" android:singleLine="true" android:ellipsize="end" />
+                <TextView android:id="@+id/phone_status" style="@style/T.Dim" android:textSize="@dimen/phone_status" android:maxLines="2" android:ellipsize="end" />
             </LinearLayout>
         </LinearLayout>
 
-        <LinearLayout android:layout_width="match_parent" android:layout_height="72dp">
-            <TextView android:id="@+id/assistant" style="@style/Quick" android:drawableTop="@drawable/ic_mic" android:text="Trợ lý" android:layout_marginRight="10dp" />
-            <TextView android:id="@+id/home_google" style="@style/Quick" android:drawableTop="@drawable/ic_map" android:text="Google Maps" android:layout_marginRight="10dp" />
+        <LinearLayout android:id="@+id/home_media" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="@dimen/page_pad" android:layout_marginBottom="@dimen/page_pad" android:orientation="vertical" android:gravity="center_vertical" android:padding="@dimen/card_pad" android:background="@drawable/card" android:clickable="true" android:focusable="true">
+            <FrameLayout android:id="@+id/home_art_box" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginBottom="12dp" android:background="@drawable/art">
+                <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:padding="8dp" android:scaleType="centerInside" android:src="@drawable/ic_note" android:importantForAccessibility="no" />
+                <ImageView android:id="@+id/home_art" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop" android:contentDescription="Ảnh bìa" />
+            </FrameLayout>
+            <TextView android:id="@+id/home_title" style="@style/T" android:textSize="@dimen/title" android:fontFamily="sans-serif-medium" />
+            <TextView android:id="@+id/home_artist" style="@style/T.Dim" android:layout_marginTop="2dp" />
+            <ProgressBar android:id="@+id/home_progress" style="?android:attr/progressBarStyleHorizontal" android:progressDrawable="@drawable/bar" android:layout_width="match_parent" android:layout_height="5dp" android:minHeight="5dp" android:layout_marginTop="@dimen/control_pad" android:layout_marginBottom="@dimen/control_pad" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center">
+                <ImageView android:id="@+id/home_prev" android:layout_width="@dimen/control" android:layout_height="@dimen/control" android:padding="@dimen/control_pad" android:src="@drawable/ic_prev" android:background="@drawable/round" android:contentDescription="Bài trước" />
+                <ImageView android:id="@+id/home_play" android:layout_width="@dimen/control_play" android:layout_height="@dimen/control_play" android:padding="@dimen/control_play_pad" android:layout_marginLeft="@dimen/control_gap" android:layout_marginRight="@dimen/control_gap" android:src="@drawable/ic_play" android:tint="@color/on_accent" android:background="@drawable/round_accent" android:contentDescription="Phát hoặc tạm dừng" />
+                <ImageView android:id="@+id/home_next" android:layout_width="@dimen/control" android:layout_height="@dimen/control" android:padding="@dimen/control_pad" android:src="@drawable/ic_next" android:background="@drawable/round" android:contentDescription="Bài sau" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="@dimen/quick">
+            <TextView android:id="@+id/assistant" style="@style/Quick" android:drawableTop="@drawable/ic_mic" android:text="Trợ lý" android:layout_marginRight="8dp" />
+            <TextView android:id="@+id/home_google" style="@style/Quick" android:drawableTop="@drawable/ic_map" android:text="Maps" android:contentDescription="Google Maps" android:layout_marginRight="8dp" />
             <TextView android:id="@+id/night" style="@style/Quick" android:drawableTop="@drawable/ic_night" android:text="Ban đêm" />
         </LinearLayout>
     </LinearLayout>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <include layout="@layout/yt_player_header" />
+
+    <ImageView
+        android:id="@+id/artwork"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="24dp"
+        android:layout_weight="1"
+        android:importantForAccessibility="no"
+        android:src="@drawable/yt_artwork_placeholder" />
+
+    <include
+        android:id="@+id/video_frame"
+        layout="@layout/yt_player_video"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="24dp"
+        android:layout_weight="1"
+        android:visibility="gone" />
+
+    <include layout="@layout/yt_player_controls" />
+</LinearLayout>

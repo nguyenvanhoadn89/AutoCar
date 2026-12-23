@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nằm trong MainActivity của :app nên mọi id phải có tiền tố yt_ để không trùng id của trang khác -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
+    android:background="@color/yt_background" android:focusableInTouchMode="true">
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="64dp" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="8dp">
+        <ImageButton android:id="@+id/yt_back" style="@style/yt_IconButton" android:layout_marginStart="-8dp" android:src="@drawable/yt_ic_back" android:contentDescription="@string/yt_back" />
+        <TextView android:id="@+id/yt_heading" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textColor="@color/yt_text_primary" android:textSize="22sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/yt_search" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="52dp" android:layout_marginStart="8dp" android:layout_marginEnd="8dp" android:text="@string/yt_search" app:icon="@drawable/yt_ic_search" />
+        <ImageButton android:id="@+id/yt_queue" style="@style/yt_IconButton" android:src="@drawable/yt_ic_queue" android:contentDescription="@string/yt_tab_queue" />
+        <ImageButton android:id="@+id/yt_eq" style="@style/yt_IconButton" android:src="@drawable/yt_ic_equalizer" android:contentDescription="@string/yt_equalizer" />
+        <ImageButton android:id="@+id/yt_settings" style="@style/yt_IconButton" android:src="@drawable/yt_ic_settings" android:contentDescription="@string/yt_settings" />
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/yt_search_bar" android:layout_width="match_parent" android:layout_height="56dp" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:visibility="gone">
+        <LinearLayout android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:layout_marginEnd="12dp" android:background="@drawable/yt_search_background">
+            <EditText android:id="@+id/yt_input" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@null" android:hint="@string/yt_search_hint" android:imeOptions="actionSearch|flagNoExtractUi" android:importantForAutofill="no" android:inputType="text" android:paddingStart="20dp" android:paddingEnd="8dp" android:textColor="@color/yt_text_primary" android:textColorHint="@color/yt_text_secondary" android:textSize="16sp" />
+            <ImageButton android:id="@+id/yt_go" style="@style/yt_IconButton" android:src="@drawable/yt_ic_search" android:contentDescription="@string/yt_search" />
+        </LinearLayout>
+        <com.google.android.material.chip.ChipGroup android:id="@+id/yt_filters" android:layout_width="wrap_content" android:layout_height="wrap_content" app:singleLine="true" app:selectionRequired="true" app:singleSelection="true">
+            <com.google.android.material.chip.Chip android:id="@+id/yt_filter_songs" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/yt_filter_songs" />
+            <com.google.android.material.chip.Chip android:id="@+id/yt_filter_videos" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/yt_filter_videos" />
+        </com.google.android.material.chip.ChipGroup>
+    </LinearLayout>
+
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <ScrollView android:id="@+id/yt_home" android:layout_width="match_parent" android:layout_height="match_parent">
+            <LinearLayout android:id="@+id/yt_rows" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingBottom="8dp" />
+        </ScrollView>
+        <androidx.recyclerview.widget.RecyclerView android:id="@+id/yt_list" android:layout_width="match_parent" android:layout_height="match_parent" android:clipToPadding="false" android:paddingBottom="8dp" android:scrollbars="vertical" />
+        <include android:id="@+id/yt_status" layout="@layout/yt_status" />
+    </FrameLayout>
+
+    <LinearLayout android:id="@+id/yt_mini" android:layout_width="match_parent" android:layout_height="68dp" android:background="@color/yt_surface" android:clickable="true" android:focusable="true" android:foreground="?attr/selectableItemBackground" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="8dp" android:visibility="gone">
+        <ImageView android:id="@+id/yt_mini_image" android:layout_width="48dp" android:layout_height="48dp" android:importantForAccessibility="no" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:id="@+id/yt_mini_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="@color/yt_text_primary" android:textSize="16sp" />
+            <TextView android:id="@+id/yt_mini_artist" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="@color/yt_text_secondary" android:textSize="14sp" />
+        </LinearLayout>
+        <ImageButton android:id="@+id/yt_mini_previous" style="@style/yt_IconButton" android:layout_width="60dp" android:layout_height="60dp" android:src="@drawable/yt_ic_previous" android:contentDescription="@string/yt_previous" />
+        <ImageButton android:id="@+id/yt_mini_play" style="@style/yt_IconButton" android:layout_width="60dp" android:layout_height="60dp" android:src="@drawable/yt_ic_play" android:contentDescription="@string/yt_play" />
+        <ImageButton android:id="@+id/yt_mini_next" style="@style/yt_IconButton" android:layout_width="60dp" android:layout_height="60dp" android:src="@drawable/yt_ic_next" android:contentDescription="@string/yt_next" />
+    </LinearLayout>
+</LinearLayout>

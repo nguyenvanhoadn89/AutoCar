@@ -21,6 +21,8 @@ class DriveView(c: Context, a: AttributeSet?) : View(c, a) {
     private var route: Route? = null
     private var along = 0.0
     private var speed = 0f
+    /** Khoảng cách giữa hai hình; tăng lên để nhường CPU khi có video chạy bên cạnh. */
+    var frameMs = 33L
     private var fixAt = 0L
     private var travelled = 0.0 // chỉ để vạch kẻ trôi khi không có tuyến
     private var lastFrame = 0L
@@ -36,7 +38,14 @@ class DriveView(c: Context, a: AttributeSet?) : View(c, a) {
     private val ribbon = Paint(Paint.ANTI_ALIAS_FLAG)
     private val shadow = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
+    private val farHills = Path()
+    private val nearHills = Path()
+    private val farPaint = fill(c.getColor(R.color.hill_far))
+    private val nearPaint = fill(c.getColor(R.color.hill_near))
     private fun fill(color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+
+    // Android 6 vẽ đường phức tạp bằng GPU qua ảnh trung gian to bằng cả hình: mặt đường vượt khỏi màn hình sẽ bị bỏ, không vẽ.
+    init { setLayerType(LAYER_TYPE_SOFTWARE, null) }
 
     fun update(route: Route?, along: Double, speed: Float) {
         travelled = shown(travelled)
@@ -64,14 +73,29 @@ class DriveView(c: Context, a: AttributeSet?) : View(c, a) {
         ground.shader = vertical(hz, h.toFloat(), R.color.ground_top, R.color.ground_bottom)
         asphalt.shader = vertical(hz, h.toFloat(), R.color.road_top, R.color.road_bottom)
         ribbon.shader = vertical(hz, h.toFloat(), R.color.ribbon_top, R.color.ribbon_bottom)
+        hills(farHills, w, hz, 0.30f, 5, 0.6f)
+        hills(nearHills, w, hz, 0.15f, 7, 0.1f)
         glow.shader = RadialGradient(w / 2f, hz, w * 0.5f, context.getColor(R.color.glow), Color.TRANSPARENT, Shader.TileMode.CLAMP)
         shadow.shader = RadialGradient(0f, 0f, 1f, context.getColor(R.color.car_shadow), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+    }
+
+    /** Dãy đồi ở chân trời: [count] ngọn cao thấp khác nhau, ngọn cao nhất bằng [tall] phần bầu trời. */
+    private fun hills(p: Path, w: Int, hz: Float, tall: Float, count: Int, shift: Float) {
+        val step = w.toFloat() / (count - 1)
+        p.reset(); p.moveTo(-step, hz)
+        for (i in 0..count) {
+            val x = (i - shift) * step
+            p.quadTo(x, hz - hz * tall * HILLS[(i + count) % HILLS.size] * 2, x + step / 2, hz - hz * tall * 0.25f)
+        }
+        p.lineTo(w + step, hz); p.close()
     }
 
     override fun onDraw(c: Canvas) {
         val w = width.toFloat(); val h = height.toFloat(); val hz = horizon
         c.drawRect(0f, 0f, w, hz, sky)
         c.drawRect(0f, 0f, w, hz, glow)
+        c.drawPath(farHills, farPaint)
+        c.drawPath(nearHills, nearPaint)
         c.drawRect(0f, hz, w, h, ground)
 
         val r = route
@@ -96,7 +120,7 @@ class DriveView(c: Context, a: AttributeSet?) : View(c, a) {
         car.draw(c)
 
         // Khoảng 30 khung/giây là đủ mượt mà vẫn nhẹ cho chip của đầu xe.
-        if (speed > 0 && SystemClock.uptimeMillis() - fixAt < 1_500 && isShown) postInvalidateDelayed(33)
+        if (speed > 0 && SystemClock.uptimeMillis() - fixAt < 1_500 && isShown) postInvalidateDelayed(frameMs)
     }
 
     /** Dải dọc theo đường, từ độ lệch ngang [from] tới [to] (mét). */
@@ -139,11 +163,12 @@ class DriveView(c: Context, a: AttributeSet?) : View(c, a) {
         val dx = line[q * 2] - line[p * 2]; val dy = line[q * 2 + 1] - line[p * 2 + 1]
         val len = hypot(dx, dy).coerceAtLeast(0.01f)
         val x = line[i * 2] + dy / len * offset
-        val y = (line[i * 2 + 1] - dx / len * offset).coerceAtLeast(-BACK + 1f) // không chiếu điểm sau máy quay
+        val y = (line[i * 2 + 1] - dx / len * offset).coerceAtLeast(-1.5f) // dưới mép màn hình, không cần chiếu tiếp
         return sx(x, y) to sy(y)
     }
 
     private companion object {
+        val HILLS = floatArrayOf(0.7f, 1f, 0.55f, 0.85f, 0.6f)
         const val CAMERA = 5f // mét, độ cao máy quay
         const val BACK = 9f // mét, máy quay ở sau xe
         const val CAR_WIDTH = 2.5f

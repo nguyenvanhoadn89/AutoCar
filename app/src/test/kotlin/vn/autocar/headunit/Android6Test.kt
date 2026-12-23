@@ -1,6 +1,7 @@
 package vn.autocar.headunit
 
 import android.Manifest
+import android.content.ComponentName
 import android.content.Intent
 import android.location.Location
 import android.media.MediaMetadata
@@ -9,7 +10,13 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Parcelable
 import android.view.View
+import android.view.ViewGroup
 import android.widget.TextView
+import androidx.media3.session.MediaSessionService
+import com.nhaceq.app.NowPlaying
+import com.nhaceq.app.PlayerService
+import com.nhaceq.app.Track
+import com.nhaceq.app.TrackStore
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -150,6 +157,95 @@ class Android6Test {
         assertTrue(map.overlays.any { it is org.osmdroid.views.overlay.Marker })
     }
 
+    /** Tab YouTube dùng Material và Media3 trong Activity thường, trên Android 6. */
+    @Test fun youtubeTabPlaysAndYieldsToCalls() {
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.READ_CONTACTS)
+        val service = Robolectric.buildService(PlayerService::class.java).create()
+        shadowOf(app).setComponentNameAndServiceForBindService(ComponentName(app, PlayerService::class.java),
+            service.get().onBind(Intent(MediaSessionService.SERVICE_INTERFACE)))
+        TrackStore.get(app).addRecent(Track("id1", "Bài một", "Ca sĩ", "", 100))
+        app.core.start()
+        val a = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        a.open(R.id.page_youtube); idle()
+        assertTrue(a.shown(R.id.page_youtube))
+        val row = a.findViewById<ViewGroup>(com.nhaceq.app.R.id.yt_rows).getChildAt(3).findViewById<ViewGroup>(com.nhaceq.app.R.id.yt_row_list)
+        waitFor("bài YouTube bắt đầu phát") { row.getChildAt(0)?.performClick(); NowPlaying.isPlaying() }
+        waitFor("Trang chính hiện bài YouTube") { a.text(R.id.home_title) == "Bài một" }
+        assertEquals("Từ YouTube", a.text(R.id.source)); assertEquals("Ca sĩ", a.text(R.id.home_artist))
+
+        app.sendBroadcast(callIntent(4, "0901234567")); idle()
+        assertTrue(a.shown(R.id.call)); assertFalse(NowPlaying.isPlaying())
+        app.sendBroadcast(callIntent(7, "0901234567")); idle()
+        assertTrue(NowPlaying.isPlaying()) // gọi xong phát tiếp
+        a.findViewById<View>(R.id.home_play).performClick(); idle()
+        assertFalse(NowPlaying.isPlaying())
+
+        // Nhạc trong ổ đĩa phát bằng cùng trình phát, chọn theo thư mục
+        val songs = listOf("một", "hai").map { Track("file:///storage/usb/Bolero/$it.mp3", it, "", "", 60) }
+        a.open(R.id.page_music); idle()
+        app.core.music.folders = listOf(MusicFolder("/storage/usb/Bolero", "Bolero", "usb", songs))
+        app.core.music.listener!!.invoke(); idle()
+        val list = a.findViewById<android.widget.ListView>(R.id.lib_list)
+        list.performItemClick(null, 0, 0); assertEquals("Bolero", a.text(R.id.lib_title))
+        list.performItemClick(null, 1, 1)
+        waitFor("Trang chính hiện bài trong ổ đĩa") { a.text(R.id.home_title) == "hai" }
+        assertEquals("Từ ổ đĩa", a.text(R.id.source))
+        assertEquals(listOf("Bài một"), TrackStore.get(app).recent().map { it.title }) // không lẫn vào danh sách của tab YouTube
+        a.onBackPressed(); assertEquals("Nhạc trong ổ đĩa", a.text(R.id.lib_title)); assertTrue(a.shown(R.id.page_music))
+        app.sendBroadcast(callIntent(4, "0901234567")); idle(); assertFalse(NowPlaying.isPlaying())
+        app.sendBroadcast(callIntent(7, "0901234567")); idle(); assertTrue(NowPlaying.isPlaying())
+        // App Bluetooth gốc của xe nhận cuộc gọi: chỉ thấy chế độ âm thanh đổi
+        val audio = app.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
+        fun mode(m: Int) { audio.mode = m; shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(3)) }
+        mode(android.media.AudioManager.MODE_IN_CALL); assertFalse(NowPlaying.isPlaying())
+        mode(android.media.AudioManager.MODE_NORMAL); assertTrue(NowPlaying.isPlaying())
+        NowPlaying.pause(); idle()
+
+        // Điện thoại phát nhạc thì Trang chính quay về nhạc của điện thoại
+        app.sendBroadcast(Intent(PhoneLink.SINK_PLAYING).putExtra(android.bluetooth.BluetoothProfile.EXTRA_STATE, 10)); idle()
+        assertEquals("Đang phát từ điện thoại", a.text(R.id.home_title))
+        service.destroy()
+    }
+
+    /** Nhạc Bluetooth: gọi xong mà điện thoại không tự phát lại thì app ra lệnh phát. */
+    @Test fun phoneMusicResumesAfterCall() {
+        shadowOf(app).grantPermissions(Manifest.permission.READ_CONTACTS)
+        app.core.start(); idle()
+        val audio = shadowOf(app.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager)
+        fun playing(on: Boolean) { app.sendBroadcast(Intent(PhoneLink.SINK_PLAYING).putExtra(android.bluetooth.BluetoothProfile.EXTRA_STATE, if (on) 10 else 11)); idle() }
+        fun call(state: Int) { app.sendBroadcast(callIntent(state, "0901234567")); idle() }
+        fun later() = shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(4))
+        fun plays() = audio.dispatchedMediaKeyEvents.count { it.keyCode == android.view.KeyEvent.KEYCODE_MEDIA_PLAY && it.action == android.view.KeyEvent.ACTION_DOWN }
+
+        playing(true); playing(false); call(4); call(7); later() // điện thoại tự dừng nhạc ngay trước khi báo cuộc gọi
+        assertEquals(1, plays())
+        playing(true); call(4); playing(false); call(7); playing(true); later()
+        assertEquals("điện thoại đã tự phát lại", 1, plays())
+        playing(false); later(); later(); call(4); call(7); later()
+        assertEquals("trước cuộc gọi không nghe nhạc", 1, plays())
+    }
+
+    /** EQ và cài đặt chỉ có một nơi; nút trong phần YouTube mở đúng trang đó rồi quay lại được. */
+    @Test fun eqAndSettingsAreShared() {
+        app.core.start()
+        val c = Robolectric.buildActivity(MainActivity::class.java).setup(); val a = c.get()
+        a.open(R.id.page_map); idle()
+        c.newIntent(Intent().putExtra(com.nhaceq.app.AppScreens.EXTRA, com.nhaceq.app.AppScreens.EQ)); idle()
+        assertTrue(a.shown(R.id.page_eq))
+        val store = com.nhaceq.app.eq.EqStore.get(app)
+        a.findViewById<ViewGroup>(R.id.presets).getChildAt(1).performClick()
+        assertEquals(7f, store.config().gain(0), 0f)
+        val eq = a.findViewById<EqView>(R.id.eq_view); eq.layout(0, 0, 500, 300)
+        eq.dispatchTouchEvent(android.view.MotionEvent.obtain(0, 0, android.view.MotionEvent.ACTION_DOWN, 25f, 0f, 0))
+        assertEquals(12f, store.config().gain(0), 0f)
+        a.findViewById<View>(R.id.eq_on).performClick(); assertFalse(store.config().enabled)
+        a.findViewById<View>(R.id.eq_on).performClick()
+        a.findViewById<View>(R.id.eq_reset).performClick(); assertEquals(0f, store.config().gain(0), 0f)
+        a.onBackPressed(); assertTrue(a.shown(R.id.page_map))
+        c.newIntent(Intent().putExtra(com.nhaceq.app.AppScreens.EXTRA, com.nhaceq.app.AppScreens.SETTINGS)); idle()
+        assertTrue(a.shown(R.id.page_settings)); assertTrue(a.findViewById<View>(com.nhaceq.app.R.id.qualities).isShown)
+    }
+
     @Test fun nightStartsAt18() {
         fun at(h: Int, m: Int) = app.core.night(java.util.Calendar.getInstance().apply { set(2026, 5, 21, h, m, 0) }.timeInMillis)
         assertTrue(at(5, 59)); assertFalse(at(6, 0)); assertFalse(at(17, 59)); assertTrue(at(18, 0))
@@ -159,7 +255,7 @@ class Android6Test {
         app.core.dayNight = DayNight.DAY
         val c = Robolectric.buildActivity(MainActivity::class.java).setup()
         fun bg() = c.get().getColor(R.color.bg)
-        assertEquals(0xFFEDF1F4.toInt(), bg()); assertEquals("Ban ngày", c.get().text(R.id.night))
+        assertEquals(0xFFF4F6FA.toInt(), bg()); assertEquals("Ban ngày", c.get().text(R.id.night))
         app.core.dayNight = DayNight.NIGHT
         shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(2)) // nhịp mỗi giây phát hiện và đổi màu
         assertEquals(0xFF0F1317.toInt(), bg()); assertEquals("Ban đêm", c.get().text(R.id.night))
@@ -168,6 +264,87 @@ class Android6Test {
         val before = app.core.night()
         c.get().findViewById<View>(R.id.night).performClick(); idle()
         assertEquals(!before, app.core.night())
-        assertEquals((if (before) 0xFFEDF1F4 else 0xFF0F1317).toInt(), bg())
+        assertEquals((if (before) 0xFFF4F6FA else 0xFF0F1317).toInt(), bg())
+    }
+
+    @Test fun updateIsOfferedRetriedAndInstalled() {
+        val a = Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
+        var answer: () -> Release? = { throw java.io.IOException("mất mạng") }
+        val installed = java.util.concurrent.CountDownLatch(1)
+        val fake = object : Updater(app, okhttp3.OkHttpClient()) {
+            override fun check() = answer()
+            override fun download(release: Release, progress: (Int) -> Unit) = java.io.File("x")
+            override fun verify(apk: java.io.File) {}
+            override fun installWithRoot(apk: java.io.File) = false
+            override fun installWithSystem(apk: java.io.File) = installed.countDown()
+        }
+        val u = UpdatePrompt(a, { fake }) {}
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofHours(7))
+        u.checkInBackground(); u.checkNow() // bấm lúc đang tự kiểm tra vẫn phải báo kết quả
+        waitFor("báo lỗi mạng") { org.robolectric.shadows.ShadowToast.getTextOfLatestToast()?.startsWith("Không kiểm tra được") == true }
+        answer = { Release("9.9", "ghi chú", "", 1, "") }
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMinutes(3))
+        u.checkInBackground() // có mạng lại thì tự thử lại
+        waitFor("hỏi cập nhật") { u.status == "Có bản mới 9.9" }
+        val dialog = org.robolectric.shadows.ShadowAlertDialog.getLatestDialog() as android.app.AlertDialog
+        assertTrue(dialog.isShowing); assertEquals("Cập nhật", u.button)
+        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick(); idle()
+        assertTrue(installed.await(10, java.util.concurrent.TimeUnit.SECONDS))
+        waitFor("đóng hộp thoại") { !u.installing }
+    }
+
+    @org.robolectric.annotation.Config(qualifiers = "w640dp-h360dp-land-xhdpi")
+    @Test fun controlsFitSmallScreen() = assertControlsFit()
+    @org.robolectric.annotation.Config(qualifiers = "w683dp-h400dp-land-hdpi")
+    @Test fun controlsFit683x400() = assertControlsFit()
+    @org.robolectric.annotation.Config(qualifiers = "w800dp-h480dp-land-mdpi")
+    @Test fun controlsFit800x480() = assertControlsFit()
+    @org.robolectric.annotation.Config(qualifiers = "w1024dp-h600dp-land-mdpi")
+    @Test fun controlsFit1024x600() = assertControlsFit()
+    /** YouTube chặn lấy luồng: trình phát nằm trong ô ảnh bìa, không mở toàn màn hình; trang khác thu hẹp để không bị che. */
+    @Test fun officialPlayerStaysInsideTheHomePage() {
+        val service = Robolectric.buildService(PlayerService::class.java).create()
+        shadowOf(app).setComponentNameAndServiceForBindService(ComponentName(app, PlayerService::class.java),
+            service.get().onBind(Intent(MediaSessionService.SERVICE_INTERFACE)))
+        val screen = Robolectric.buildActivity(MainActivity::class.java).setup(); val a = screen.get(); idle()
+        while (shadowOf(a).nextStartedActivity != null) Unit
+        a.openEmbed(); idle()
+        assertNull(shadowOf(a).nextStartedActivity)
+        val frame = a.findViewById<View>(R.id.embed); val art = a.findViewById<View>(R.id.home_art_box)
+        assertEquals(View.VISIBLE, frame.visibility)
+        val f = IntArray(2); val b = IntArray(2)
+        waitFor("đặt trùng ô ảnh bìa") { frame.getLocationInWindow(f); art.getLocationInWindow(b); f.contentEquals(b) && frame.width == art.width && frame.height == art.height && art.width > 0 }
+        a.open(R.id.page_map); idle()
+        val pages = a.findViewById<View>(R.id.pages)
+        waitFor("trang bản đồ thu hẹp") { frame.left >= pages.right && frame.right <= a.findViewById<View>(R.id.root).width }
+        assertTrue(NowPlaying.isPlaying())
+        screen.pause().stop().destroy(); idle()
+        assertFalse(NowPlaying.isPlaying()) // đóng màn hình là dọn trình phát
+        service.destroy()
+    }
+
+    /** Các nút lùi, phát, tiến không đè lên nhau và nằm trọn trong khung ở mọi cỡ màn hình. */
+    private fun assertControlsFit() {
+        val a = Robolectric.buildActivity(MainActivity::class.java).setup().get(); idle()
+        for ((page, ids) in listOf(R.id.page_home to listOf(R.id.home_prev, R.id.home_play, R.id.home_next), R.id.page_music to listOf(R.id.prev, R.id.play, R.id.next))) {
+            a.open(page)
+            val dm = a.resources.displayMetrics
+            val root = a.findViewById<View>(R.id.root)
+            root.measure(View.MeasureSpec.makeMeasureSpec(dm.widthPixels, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(dm.heightPixels, View.MeasureSpec.EXACTLY))
+            root.layout(0, 0, dm.widthPixels, dm.heightPixels)
+            val v = ids.map { a.findViewById<View>(it) }
+            val row = v[0].parent as View; val card = row.parent as View
+            assertTrue("nút bị bóp hẹp", v.all { it.width == it.layoutParams.width && it.height == it.layoutParams.height })
+            assertTrue("nút đè nhau", v[0].right <= v[1].left && v[1].right <= v[2].left)
+            assertTrue("nút tràn ngang", v[0].left >= 0 && v[2].right <= row.width)
+            assertTrue("nút tràn dọc", v.all { it.bottom <= row.height } && row.bottom <= card.height - card.paddingBottom)
+        }
+    }
+
+    @Test fun crashScreenShowsReport() {
+        val a = Robolectric.buildActivity(CrashActivity::class.java, Intent().putExtra(Crash.EXTRA, "chi tiết lỗi")).setup().get()
+        val found = ArrayList<View>()
+        a.window.decorView.findViewsWithText(found, "chi tiết lỗi", View.FIND_VIEWS_WITH_TEXT)
+        assertEquals(1, found.size)
     }
 }

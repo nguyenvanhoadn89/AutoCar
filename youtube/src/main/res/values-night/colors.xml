@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="yt_background">#0F1317</color>
+    <color name="yt_surface">#1A2027</color>
+    <color name="yt_surface_high">#2A323B</color>
+    <color name="yt_accent">#FF5252</color>
+    <color name="yt_app_accent">#FFB547</color>
+    <color name="yt_accent_dim">#7A2B2B</color>
+    <color name="yt_on_accent">#240404</color>
+    <color name="yt_text_primary">#F1F4F6</color>
+    <color name="yt_text_secondary">#9AA6B0</color>
+    <bool name="yt_light">false</bool>
+</resources>

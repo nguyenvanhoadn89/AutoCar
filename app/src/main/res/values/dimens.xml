@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Màn hình nhỏ (dưới 780 x 460 dp); màn hình lớn ở values-w780dp-h460dp -->
+<resources>
+    <dimen name="control">44dp</dimen>
+    <dimen name="control_pad">10dp</dimen>
+    <dimen name="control_play">52dp</dimen>
+    <dimen name="control_play_pad">13dp</dimen>
+    <dimen name="control_gap">6dp</dimen>
+    <dimen name="card_pad">10dp</dimen>
+    <dimen name="page_pad">10dp</dimen>
+    <dimen name="clock">36sp</dimen>
+    <dimen name="quick">56dp</dimen>
+    <dimen name="quick_pad">4dp</dimen>
+    <dimen name="slider_row">32dp</dimen>
+    <dimen name="speed">48sp</dimen>
+    <dimen name="title">18sp</dimen>
+    <dimen name="quick_text">12sp</dimen>
+    <dimen name="date">14sp</dimen>
+    <dimen name="phone_status">12sp</dimen>
+    <dimen name="embed_width">240dp</dimen>
+</resources>

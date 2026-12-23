@@ -34,7 +34,18 @@ class LiveTest {
         http("TLSv1.2").newCall(r).execute().use { assertEquals(200, it.code); assertEquals("image/png", it.header("Content-Type")) }
     }
 
-    @Test fun reachesGitHubForUpdates() {
-        http("TLSv1.3").newCall(Request.Builder().url("https://api.github.com/repos/${BuildConfig.UPDATE_REPO}").build()).execute().use { assertEquals(200, it.code) }
+    /** Đi đúng đường của tính năng cập nhật: hỏi bản mới nhất, tải APK, đối chiếu SHA-256. */
+    @Test fun downloadsTheLatestRelease() {
+        val dir = java.nio.file.Files.createTempDirectory("update").toFile()
+        val updater = Updater(object : android.content.ContextWrapper(null) { override fun getCacheDir() = dir }, http("TLSv1.3"))
+        val r = updater.latest()!!
+        // GitHub có thể đang giới hạn IP này, khi đó app dùng đường dự phòng
+        val page = updater.latestFromPage()!!
+        assertEquals(r.version, page.version); assertEquals(r.url, page.url)
+        assertTrue(r.sha256.length == 64 || r.size == 0L)
+        var last = 0
+        val apk = updater.download(r) { last = it }
+        assertTrue(apk.length() > 5_000_000 && (r.size == 0L || r.size == apk.length())); assertEquals(100, last)
+        dir.deleteRecursively()
     }
 }

@@ -56,6 +56,17 @@ class LogicTest {
         assertEquals(EqPath.SILENT, EqPath.of(phonePlaying = false, soundActive = false))
     }
 
+    @Test fun startupSurvivesBrokenHardware() {
+        attempt("thiếu thư viện") { throw UnsatisfiedLinkError("conscrypt_jni") }
+        attempt("thiếu lớp") { throw NoClassDefFoundError("x") }
+        attempt("dịch vụ hỏng") { throw SecurityException("x") }
+    }
+
+    @Test fun crashReportStartsWithRootCause() {
+        val lines = Crash.report(RuntimeException("ngoài", IllegalStateException("gốc"))).lines()
+        assertTrue(lines[0].startsWith("AutoCar ")); assertEquals("java.lang.IllegalStateException: gốc", lines[2])
+    }
+
     @Test fun tunnelByLostGps() {
         val t = TunnelDetector()
         assertFalse(t.inside(100_000)) // chưa từng có GPS
@@ -103,11 +114,29 @@ class LogicTest {
         assertNull(Release.parse("""{"tag_name":"v1","assets":[]}"""))
     }
 
-    @Test fun presetInterpolatesAndClamps() {
-        val p = EqPreset("x", "x", 100 to 0f, 10000 to 10f)
-        assertEquals(0f, p.gainAt(20.0), 0f)
-        assertEquals(5f, p.gainAt(1000.0), 0.001f)
-        assertEquals(10f, p.gainAt(20000.0), 0f)
+    /** EQ 10 băng quy về đầu xe chỉ có 5 băng tần. */
+    @Test fun eqCurveFitsHeadUnitBands() {
+        val flat = com.nhaceq.app.eq.EqConfig.flat()
+        val c = flat.withGains(floatArrayOf(6f, 6f, 0f, 0f, 0f, 0f, 4f, 0f, 0f, -3f))
+        assertEquals(6f, EqCurve.gainAt(c, 20.0, false), 0f)
+        assertEquals(-3f, EqCurve.gainAt(c, 20_000.0, false), 0f)
+        assertEquals(2f, EqCurve.gainAt(c, 1_414.2, false), 0.01f)
+        assertEquals(4f, EqCurve.gainAt(flat.withPreamp(4f), 1_000.0, false), 0f)
+        assertEquals(5f, EqCurve.gainAt(flat.withTreble(5f), 14_000.0, false), 0f); assertEquals(0f, EqCurve.gainAt(flat.withTreble(5f), 910.0, false), 0f)
+        assertEquals(6f, EqCurve.gainAt(flat.withBass(6f), 60.0, true), 0f); assertEquals(0f, EqCurve.gainAt(flat.withBass(6f), 60.0, false), 0f)
+    }
+
+    @Test fun musicIsGroupedByFolder() {
+        val root = java.nio.file.Files.createTempDirectory("nhac").toFile()
+        fun add(path: String) = java.io.File(root, path).apply { parentFile!!.mkdirs(); writeText("x") }
+        for (f in listOf("Bolero/10 Mười.mp3", "Bolero/2 Hai.MP3", "Bolero/ghi chú.txt", "Remix/EDM/a.flac", "gốc.m4a", "Android/data/b.mp3", ".an/c.mp3", "App/.nomedia", "App/d.mp3")) add(f)
+        val known = java.io.File(root, "Remix/EDM/a.flac").path
+        val folders = MusicLibrary.group(mapOf(known to com.nhaceq.app.Track("file:///a", "Tên bài", "Ca sĩ", "", 90)), MusicLibrary.files(listOf(root)))
+        assertEquals(listOf(root.name, "Bolero", "EDM"), folders.map { it.name })
+        assertEquals(listOf("2 Hai", "10 Mười"), folders[1].tracks.map { it.title })
+        assertTrue(folders[1].tracks.all { it.isLocal })
+        assertEquals("Ca sĩ", folders[2].tracks.single().artist)
+        root.deleteRecursively()
     }
 
     /** Các API ẩn mà PhoneLink gọi phải có đúng chữ ký trong framework Android 6.0.1. */

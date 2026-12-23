@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="yt_AppTheme" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/yt_accent</item>
+        <item name="colorOnPrimary">@color/yt_on_accent</item>
+        <item name="colorPrimaryContainer">@color/yt_accent_dim</item>
+        <item name="colorSecondary">@color/yt_accent</item>
+        <item name="colorSecondaryContainer">@color/yt_surface_high</item>
+        <item name="colorOnSecondaryContainer">@color/yt_accent</item>
+        <item name="colorSurface">@color/yt_background</item>
+        <item name="colorOnSurface">@color/yt_text_primary</item>
+        <item name="colorOnSurfaceVariant">@color/yt_text_secondary</item>
+        <item name="colorSurfaceContainer">@color/yt_surface</item>
+        <item name="colorControlActivated">@color/yt_accent</item>
+        <item name="android:colorBackground">@color/yt_background</item>
+        <item name="android:windowBackground">@color/yt_background</item>
+        <item name="android:statusBarColor">@color/yt_background</item>
+        <item name="android:navigationBarColor">@color/yt_surface</item>
+        <item name="android:windowLightStatusBar">@bool/yt_light</item>
+        <item name="android:windowFullscreen">true</item>
+    </style>
+
+    <!-- Bảng cài đặt nằm trong trang của AutoCar nên dùng màu nhấn của AutoCar -->
+    <style name="yt_SettingsTheme" parent="yt_AppTheme">
+        <item name="colorPrimary">@color/yt_app_accent</item>
+        <item name="colorSecondary">@color/yt_app_accent</item>
+        <item name="colorOnSecondaryContainer">@color/yt_app_accent</item>
+        <item name="colorControlActivated">@color/yt_app_accent</item>
+    </style>
+
+    <style name="yt_IconButton">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:scaleType">center</item>
+        <item name="android:tint">@color/yt_icon_tint</item>
+    </style>
+
+    <style name="yt_SettingsHeading">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:paddingTop">20dp</item>
+        <item name="android:paddingBottom">4dp</item>
+        <item name="android:textColor">?attr/colorPrimary</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <style name="yt_SettingsRadio">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:textColor">@color/yt_text_primary</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+
+    <style name="yt_SettingsHint">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">@color/yt_text_secondary</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <style name="yt_SliderLabel">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:textColor">@color/yt_text_primary</item>
+        <item name="android:textSize">15sp</item>
+    </style>
+</resources>

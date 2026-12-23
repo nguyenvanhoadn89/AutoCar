@@ -1,6 +1,7 @@
 package vn.autocar.headunit
 
 import android.content.Context
+import com.nhaceq.app.time.ClockTrustManager
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -48,13 +49,21 @@ class ExtendedTrust(extra: List<X509Certificate>) : X509TrustManager {
     }
 }
 
-/** HTTPS chạy được với máy chủ đời mới trên Android 6. Đồng thời sửa CA cho phần tải ảnh bản đồ của osmdroid. */
+/** Thêm CA mới cho osmdroid và ảnh bìa YouTube, vốn tải bằng HttpsURLConnection của hệ thống. Gọi trước khi tạo bản đồ. */
+fun trustNewCas(context: Context) = HttpsURLConnection.setDefaultSSLSocketFactory(trust(context).socketFactory())
+
+/** Kèm CA mới, và vẫn kết nối được khi giờ của đầu xe bị sai (hay gặp khi ắc quy bị ngắt). */
+private fun trust(context: Context) = ClockTrustManager.around(ExtendedTrust.from(context))
+
+private fun systemTls(trust: X509TrustManager) = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), null) }
+
+/** HTTPS chạy được với máy chủ đời mới trên Android 6. */
 fun secureClient(context: Context): OkHttpClient {
-    val trust = ExtendedTrust.from(context)
-    // osmdroid dùng HttpsURLConnection của hệ thống.
-    HttpsURLConnection.setDefaultSSLSocketFactory(SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), null) }.socketFactory)
-    val tls13 = SSLContext.getInstance("TLS", Conscrypt.newProvider()).apply { init(null, arrayOf(trust), null) }
-    return client(tls13, trust)
+    val trust = trust(context)
+    var ssl = systemTls(trust)
+    // Không nạp được thư viện TLS 1.3 thì vẫn còn TLS 1.2 của hệ thống (chỉ mất phần tìm đường).
+    attempt("TLS 1.3") { ssl = SSLContext.getInstance("TLS", Conscrypt.newProvider()).apply { init(null, arrayOf(trust), null) } }
+    return client(ssl, trust)
 }
 
 fun client(ssl: SSLContext, trust: X509TrustManager): OkHttpClient = OkHttpClient.Builder().sslSocketFactory(ssl.socketFactory, trust)

@@ -146,7 +146,10 @@ class MapScreen(private val a: Activity, private val nav: Navigator) {
     private fun noGoogleMaps() = toast("Đầu xe chưa cài Google Maps")
     private fun toast(s: String) = Toast.makeText(a, s, Toast.LENGTH_SHORT).show()
 
-    fun setNight(on: Boolean) { map.overlayManager.tilesOverlay.setColorFilter(if (on) TilesOverlay.INVERT_COLORS else null); map.invalidate() }
+    fun setNight(on: Boolean) { map.overlayManager.tilesOverlay.run {
+        setColorFilter(if (on) TilesOverlay.INVERT_COLORS else null)
+        loadingBackgroundColor = a.getColor(R.color.raised); loadingLineColor = a.getColor(R.color.line) // ô chưa tải xong
+    }; map.invalidate() }
     fun onResume() = map.onResume()
     fun onPause() = map.onPause()
 

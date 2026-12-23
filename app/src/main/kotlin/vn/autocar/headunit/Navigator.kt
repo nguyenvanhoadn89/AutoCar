@@ -106,7 +106,7 @@ class Navigator(private val context: Context, private val main: Handler, private
 
     private fun <T> background(work: () -> T, done: (Result<T>) -> Unit) {
         io.execute {
-            val r = try { Result.success(work()) } catch (e: IOException) { Result.failure(e) }
+            val r = try { Result.success(work()) } catch (e: Exception) { Result.failure(e) }
             main.post { done(r) }
         }
     }

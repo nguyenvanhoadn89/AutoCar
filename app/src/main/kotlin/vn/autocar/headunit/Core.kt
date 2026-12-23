@@ -29,13 +29,16 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
 import android.view.KeyEvent
+import com.nhaceq.app.NowPlaying
+import com.nhaceq.app.YoutubePage
 import java.util.Calendar
 
 class CarApp : Application() {
-    lateinit var core: Core
+    /** Tạo khi cần: tiến trình báo lỗi không được đụng tới nó. */
+    val core by lazy { Core(this) }
     override fun onCreate() {
         super.onCreate()
-        core = Core(this)
+        Crash.install(this)
     }
 }
 
@@ -51,7 +54,7 @@ class CarService : Service() {
             Notification.Builder(this, "car")
         } else Notification.Builder(this)
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        startForeground(1, b.setSmallIcon(R.drawable.ic_app).setContentTitle("AutoCar").setContentText("Chạm để quay lại màn hình xe").setContentIntent(open).build())
+        startForeground(1, b.setSmallIcon(R.drawable.ic_notify).setContentTitle("AutoCar").setContentText("Chạm để quay lại màn hình xe").setContentIntent(open).build())
         core.start()
         return START_STICKY
     }
@@ -76,7 +79,8 @@ class BootReceiver : BroadcastReceiver() {
 /** Trạng thái chung của xe. Mọi thuộc tính chỉ đọc/ghi trên luồng chính. */
 class Core(val app: Application) {
     val prefs: SharedPreferences = app.getSharedPreferences("car", Context.MODE_PRIVATE)
-    val eq = EqEngine(prefs)
+    val eq = EqEngine(app)
+    val music = MusicLibrary(app)
     val phone = PhoneLink(app, { phoneMic }, ::changed)
     /** Mã TLS gốc chỉ nạp ở lần dùng mạng đầu tiên. */
     val http by lazy { secureClient(app) }
@@ -114,7 +118,9 @@ class Core(val app: Application) {
     }
 
     /** Gọi khi màn hình hiện/ẩn. Đang dẫn đường thì giữ GPS để vẫn đọc chỉ dẫn khi mở app khác. */
-    fun trackLocation(on: Boolean) {
+    fun trackLocation(on: Boolean) = attempt("GPS") { updateTracking(on) }
+
+    private fun updateTracking(on: Boolean) {
         val lm = app.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         lm.removeUpdates(gps)
         tunnel.restart()
@@ -137,6 +143,9 @@ class Core(val app: Application) {
         override fun run() {
             val on = audio.isMusicActive
             if (on != soundActive) { soundActive = on; if (on) eq.refresh(); changed() }
+            val call = audio.mode != AudioManager.MODE_NORMAL
+            if (call != audioCall) { audioCall = call; changed() }
+            YoutubePage.setNight(night()) // các màn hình riêng của YouTube che MainActivity nên không tự đổi theo được
             handler.postDelayed(this, 2_000)
         }
     }
@@ -148,20 +157,21 @@ class Core(val app: Application) {
     fun start() {
         if (started) return
         started = true
-        eq.attach()
-        phone.start()
-        nav.prepareVoice()
+        attempt("EQ") { eq.attach() }
+        attempt("Bluetooth") { phone.start() }
+        attempt("Giọng đọc") { nav.prepareVoice() }
         // Phím trên vô lăng gửi mã phím media tới phiên đang hoạt động; chuyển tiếp sang điện thoại.
         @Suppress("DEPRECATION")
-        session = MediaSession(app, "AutoCar").apply {
+        attempt("Phím vô lăng") { session = MediaSession(app, "AutoCar").apply {
             setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS or MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS)
             setCallback(object : MediaSession.Callback() {
-                override fun onPlay() = control(MediaCommand.PLAY)
-                override fun onPause() = control(MediaCommand.PAUSE)
-                override fun onSkipToNext() = control(MediaCommand.NEXT)
-                override fun onSkipToPrevious() = control(MediaCommand.PREV)
+                override fun onPlay() = controlPhone(MediaCommand.PLAY)
+                override fun onPause() = controlPhone(MediaCommand.PAUSE)
+                override fun onSkipToNext() = controlPhone(MediaCommand.NEXT)
+                override fun onSkipToPrevious() = controlPhone(MediaCommand.PREV)
             })
-        }
+        } }
+        NowPlaying.setListener(::changed)
         changed()
         handler.post(watchSound)
     }
@@ -169,7 +179,57 @@ class Core(val app: Application) {
     fun observe(l: () -> Unit) { listeners += l; l() }
     fun unobserve(l: () -> Unit) { listeners -= l }
 
+    /** Trang chính và trang Nhạc đang nói về trình phát trong app (YouTube, ổ đĩa) hay về nhạc của điện thoại: bên phát sau cùng. */
+    var player = false; private set
+    private var playerPlaying = false
+    private var phonePlaying = false
+    private var playerStoppedAt = -RECENT
+    private var phoneStoppedAt = -RECENT
+    private var inCall = false
+    private var resumePlayer = false
+    private var resumePhone = false
+    /** Có cuộc gọi do app Bluetooth gốc của xe xử lý: chỉ biết qua chế độ âm thanh của Android. */
+    private var audioCall = false
+
+    /** Điện thoại thường tự phát lại nhạc sau cuộc gọi; chỉ ra lệnh khi nó không làm. */
+    private val resumePhoneMusic = Runnable {
+        resumePhone = false
+        if (phone.media?.playing != true && !NowPlaying.isPlaying()) controlPhone(MediaCommand.PLAY)
+    }
+
+    private fun switchSource() {
+        val now = SystemClock.elapsedRealtime()
+        val playing = NowPlaying.isPlaying()
+        val onPhone = phone.media?.playing == true
+        val started = playing && !playerPlaying
+        if (playerPlaying && !playing) playerStoppedAt = now
+        if (phonePlaying && !onPhone) phoneStoppedAt = now
+        playerPlaying = playing
+        phonePlaying = onPhone
+
+        val busy = phone.call.state != CallState.IDLE || audioCall
+        val callStarted = busy && !inCall
+        val callEnded = !busy && inCall
+        inCall = busy
+        if (callStarted) {
+            handler.removeCallbacks(resumePhoneMusic)
+            // Nhạc có thể đã bị ngắt ngay trước khi biết có cuộc gọi, nên tính cả bài vừa dừng.
+            if (playing || player && now - playerStoppedAt < RECENT) resumePlayer = true
+            else if (onPhone || !player && now - phoneStoppedAt < RECENT) resumePhone = true
+            if (playing) NowPlaying.pause()
+            if (onPhone && phone.canControl) phone.control(MediaCommand.PAUSE)
+        }
+        if (callEnded) {
+            if (resumePlayer) { resumePlayer = false; NowPlaying.play() }
+            else if (resumePhone) handler.postDelayed(resumePhoneMusic, 3_000)
+        }
+        if (started && !busy && phone.media?.playing == true) phone.control(MediaCommand.PAUSE) // không để hai bên phát chồng nhau
+        player = NowPlaying.track() != null && (NowPlaying.isPlaying() || player && phone.media?.playing != true)
+        eq.playerActive = NowPlaying.isPlaying() && !NowPlaying.usesSystemEq()
+    }
+
     private fun changed() {
+        switchSource()
         val ringing = phone.call.state == CallState.RINGING
         // Đang mở app khác (ví dụ Google Maps): đưa AutoCar lên để hiện người gọi.
         if (ringing && !wasRinging && !MainActivity.visible) app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -185,7 +245,15 @@ class Core(val app: Application) {
         listeners.toList().forEach { it() }
     }
 
-    fun control(c: MediaCommand) {
+    fun control(c: MediaCommand) = if (!player) controlPhone(c) else when (c) {
+        MediaCommand.PLAY -> NowPlaying.play()
+        MediaCommand.PAUSE -> NowPlaying.pause()
+        MediaCommand.TOGGLE -> NowPlaying.toggle()
+        MediaCommand.NEXT -> NowPlaying.next()
+        MediaCommand.PREV -> NowPlaying.previous()
+    }
+
+    private fun controlPhone(c: MediaCommand) {
         // Phiên của app đang nhận phím media: gửi phím nữa sẽ quay vòng về đây.
         if (phone.control(c) || phone.canControl) return
         // Đầu xe dùng app Bluetooth riêng của hãng: gửi phím media để app đó xử lý.
@@ -199,4 +267,6 @@ class Core(val app: Application) {
         audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, key))
         audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, key))
     }
+
+    private companion object { const val RECENT = 5_000L }
 }

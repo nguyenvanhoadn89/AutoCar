@@ -5,6 +5,7 @@
         <ImageView android:id="@+id/tab_home" style="@style/Rail" android:src="@drawable/ic_home" android:contentDescription="Trang chủ" />
         <ImageView android:id="@+id/tab_map" style="@style/Rail" android:src="@drawable/ic_map" android:contentDescription="Bản đồ" />
         <ImageView android:id="@+id/tab_music" style="@style/Rail" android:src="@drawable/ic_music" android:contentDescription="Nhạc" />
+        <ImageView android:id="@+id/tab_youtube" style="@style/Rail" android:src="@drawable/ic_youtube" android:contentDescription="YouTube" />
         <ImageView android:id="@+id/tab_phone" style="@style/Rail" android:src="@drawable/ic_phone" android:contentDescription="Điện thoại" />
         <ImageView android:id="@+id/tab_eq" style="@style/Rail" android:src="@drawable/ic_eq" android:contentDescription="Âm thanh" />
         <ImageView android:id="@+id/tab_settings" style="@style/Rail" android:src="@drawable/ic_settings" android:contentDescription="Cài đặt" />
@@ -16,8 +17,12 @@
         <include layout="@layout/page_phone" />
         <include layout="@layout/page_eq" />
         <include layout="@layout/page_settings" />
+        <!-- YoutubePage điền nội dung khi mở tab lần đầu -->
+        <FrameLayout android:id="@+id/page_youtube" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone" />
     </FrameLayout>
 </LinearLayout>
+    <!-- Trình phát chính thức của YouTube: đặt trùng ô ảnh bìa, hoặc cột bên phải ở các trang khác -->
+    <FrameLayout android:id="@+id/embed" android:layout_width="0dp" android:layout_height="0dp" android:background="#000000" android:visibility="gone" />
     <LinearLayout android:id="@+id/call" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:background="@color/call_bg" android:clickable="true" android:elevation="12dp" android:visibility="gone">
         <TextView android:id="@+id/call_state" style="@style/T.Dim" android:textSize="18sp" />
         <TextView android:id="@+id/call_name" style="@style/T" android:textSize="36sp" android:layout_margin="8dp" />

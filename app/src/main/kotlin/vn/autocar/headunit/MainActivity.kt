@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.bluetooth.BluetoothAdapter
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -11,6 +12,7 @@ import android.content.res.Configuration
 import android.media.AudioManager
 import android.media.audiofx.AudioEffect
 import android.os.Build
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -21,19 +23,31 @@ import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.ArrayAdapter
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import com.nhaceq.app.AppScreens
+import com.nhaceq.app.ClockCheck
+import com.nhaceq.app.EmbedPlayer
+import com.nhaceq.app.NowPlaying
+import com.nhaceq.app.SettingsPanel
+import com.nhaceq.app.Track
+import com.nhaceq.app.YoutubePage
+import com.nhaceq.app.eq.EqConfig
+import com.nhaceq.app.eq.EqPresets
 import java.text.Normalizer
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -41,13 +55,22 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 @SuppressLint("SetTextI18n")
-class MainActivity : Activity() {
+class MainActivity : Activity(), EmbedPlayer.Host {
     private lateinit var car: Core
     private lateinit var map: MapScreen
-    private val updates by lazy { UpdatePrompt(this) }
+    private val updates by lazy { UpdatePrompt(this) { renderUpdate() } }
+    private val clockCheck by lazy { ClockCheck(this) }
+    /** Tạo ở lần đầu mở tab để không làm chậm lúc khởi động. */
+    private var youtube: YoutubePage? = null
+    private var settings: SettingsPanel? = null
+    private lateinit var music: MusicScreen
+    private var started = false
+    /** Trang cần quay về khi EQ hoặc cài đặt được mở từ phần YouTube. */
+    private var returnTo = 0
     private val handler = Handler(Looper.getMainLooper())
     private val audio by lazy { getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     private val tabs = listOf(R.id.tab_home to R.id.page_home, R.id.tab_map to R.id.page_map, R.id.tab_music to R.id.page_music,
+        R.id.tab_youtube to R.id.page_youtube,
         R.id.tab_phone to R.id.page_phone, R.id.tab_eq to R.id.page_eq, R.id.tab_settings to R.id.page_settings)
     private var hiddenCall = false
     private var number = ""
@@ -78,25 +101,56 @@ class MainActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         volumeControlStream = AudioManager.STREAM_MUSIC
         MapScreen.configure(this)
-        car.http // đặt CA mới trước khi bản đồ tải ảnh đầu tiên
+        attempt("Chứng chỉ") { trustNewCas(this) } // trước khi bản đồ tải ảnh đầu tiên
         setContentView(R.layout.main)
         map = MapScreen(this, car.nav)
         map.setNight(night)
         savedInstanceState?.run { number = getString("number", ""); hiddenCall = getBoolean("hidden_call"); text(R.id.number, number) }
+        for (id in intArrayOf(R.id.home_art_box, R.id.art_box)) v<View>(id).run {
+            clipToOutline = true
+            addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> if (embed != null) placeEmbed() }
+        }
+        music = MusicScreen(this, car.music)
         tabs.forEach { (tab, page) -> click(tab) { open(page) } }
         setupMedia(); setupPhone(); setupEq(); setupSettings()
         open(savedInstanceState?.getInt("page") ?: R.id.page_home)
+        if (savedInstanceState == null) openFrom(intent)
         val missing = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.READ_CONTACTS).filterNot { granted(it) }
         if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), 1)
-        updates.checkOnce()
+    }
+
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); openFrom(intent) }
+
+    /** Nút EQ và Cài đặt trong phần YouTube mở trang chung ở đây. */
+    private fun openFrom(intent: Intent) {
+        val target = when (intent.getStringExtra(AppScreens.EXTRA)) {
+            AppScreens.EQ -> R.id.page_eq
+            AppScreens.SETTINGS -> R.id.page_settings
+            else -> return
+        }
+        val from = page
+        open(target)
+        if (from != target) returnTo = from
+        if (target == R.id.page_settings) v<ScrollView>(target).run { post { smoothScrollTo(0, v<View>(R.id.set_youtube).top) } }
     }
 
     fun open(target: Int) {
         page = target
+        returnTo = 0
         tabs.forEach { (t, p) -> v<View>(t).isSelected = p == target; show(p, p == target) }
         if (target == R.id.page_eq || target == R.id.page_music) syncVolume()
         if (target == R.id.page_phone) loadContacts()
+        if (target == R.id.page_youtube) openYoutube()
+        if (target == R.id.page_music) music.open()
+        if (target == R.id.page_settings) (settings ?: SettingsPanel(this, v(R.id.set_youtube)).also { settings = it }).refresh()
+        placeEmbed()
         currentFocus?.let { (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(it.windowToken, 0) }
+    }
+
+    private fun openYoutube() {
+        youtube?.let { it.refresh(); return }
+        YoutubePage.setNight(night)
+        youtube = YoutubePage(this, v(R.id.page_youtube)).also { if (started) it.start() }
     }
 
     override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putInt("page", page); o.putString("number", number); o.putBoolean("hidden_call", hiddenCall) }
@@ -108,6 +162,13 @@ class MainActivity : Activity() {
         car.observe(refresh)
         car.trackLocation(true)
         handler.post(tick)
+        started = true
+        youtube?.start()
+        settings?.refresh() // vừa đăng nhập Google hoặc chọn thư mục xong
+        music.start()
+        embed?.start()
+        if (resumeEmbed) { resumeEmbed = false; openEmbed() }
+        clockCheck.start()
     }
 
     override fun onStop() {
@@ -116,30 +177,76 @@ class MainActivity : Activity() {
         car.unobserve(refresh)
         car.trackLocation(false)
         handler.removeCallbacks(tick)
+        started = false
+        youtube?.stop()
+        music.stop()
+        resumeEmbed = isChangingConfigurations && embed?.isPlaying == true
+        embed?.stop()
+        clockCheck.stop()
         super.onStop()
     }
 
-    override fun onDestroy() { updates.stop(); super.onDestroy() }
+    override fun onDestroy() { updates.stop(); embed?.close(); embed = null; super.onDestroy() }
 
-    override fun onRequestPermissionsResult(r: Int, p: Array<out String>, g: IntArray) = car.trackLocation(true)
+    override fun onRequestPermissionsResult(r: Int, p: Array<out String>, g: IntArray) { car.trackLocation(true); youtube?.onRequestPermissionsResult(r, g); music.onPermission(r) }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(request: Int, result: Int, data: Intent?) = SettingsPanel.onActivityResult(this, request, result, data)
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         if (page == R.id.page_map && map.closeSearch()) return
+        if (page == R.id.page_youtube && youtube?.back() == true) return
+        if (page == R.id.page_music && music.back()) return
+        if (returnTo != 0) { open(returnTo); return }
         if (page != R.id.page_home) open(R.id.page_home) else moveTaskToBack(true)
+    }
+
+    // --- Trình phát chính thức của YouTube, khi YouTube chặn lấy luồng trên mạng này ---
+    private var embed: EmbedPlayer? = null
+
+    override fun openEmbed() {
+        if (embed != null || !started) return
+        embed = EmbedPlayer(this, v(R.id.embed)) { embed = null; placeEmbed() }
+        placeEmbed()
+    }
+
+    /** Trang chính và trang Nhạc: ngay tại ô ảnh bìa. Trang khác: cột bên phải, thu hẹp trang để không che gì. */
+    private fun placeEmbed() {
+        val frame = v<View>(R.id.embed)
+        val art = when (page) { R.id.page_home -> R.id.home_art_box; R.id.page_music -> R.id.art_box; else -> 0 }
+        val on = embed != null && (art != 0 || NowPlaying.isPlaying())
+        show(R.id.embed, on)
+        // Trình phát đã tự hiện tên bài: nhường chỗ cho hình
+        for (id in intArrayOf(R.id.home_title, R.id.home_artist)) show(id, embed == null)
+        v<DriveView>(R.id.drive).frameMs = if (on && NowPlaying.isPlaying()) 100 else 33
+        val width = resources.getDimensionPixelSize(R.dimen.embed_width)
+        val pages = v<View>(R.id.pages)
+        val margin = if (on && art == 0) width else 0
+        (pages.layoutParams as ViewGroup.MarginLayoutParams).run { if (rightMargin != margin) { rightMargin = margin; pages.layoutParams = this } }
+        if (!on) return
+        val root = v<View>(R.id.root)
+        val box = Rect(root.width - width, 0, root.width, width * 9 / 16).apply { offset(0, (root.height - height()) / 2) }
+        if (art != 0) v<View>(art).let { it.getDrawingRect(box); (root as ViewGroup).offsetDescendantRectToMyCoords(it, box) }
+        (frame.layoutParams as FrameLayout.LayoutParams).run {
+            if (leftMargin == box.left && topMargin == box.top && this.width == box.width() && height == box.height()) return
+            leftMargin = box.left; topMargin = box.top; this.width = box.width(); height = box.height()
+            frame.post { frame.layoutParams = this }
+        }
     }
 
     // --- Cập nhật định kỳ: đồng hồ, tốc độ, tiến độ bài hát ---
     private val vi = Locale.forLanguageTag("vi")
     private val clock = SimpleDateFormat("HH:mm", vi)
-    private val date = SimpleDateFormat("EEEE, d 'tháng' M", vi)
+    private val date = SimpleDateFormat("EEEE, d/M", vi)
     private val tick = object : Runnable {
         override fun run() {
             val now = Date()
             text(R.id.clock, clock.format(now))
             text(R.id.date, date.format(now).replaceFirstChar { it.uppercase() })
             speed(); progress()
-            if (car.night() != night) { recreate(); return }
+            updates.checkInBackground()
+            if (car.night() != night && !updates.installing) { recreate(); return }
             handler.postDelayed(this, 1_000)
         }
     }
@@ -152,11 +259,18 @@ class MainActivity : Activity() {
     private val refresh: () -> Unit = {
         val p = car.phone
         val m = p.media
-        val title = m?.title?.ifEmpty { null } ?: if (m?.playing == true) "Đang phát từ điện thoại" else "Chưa phát nhạc"
+        val yt = if (car.player) NowPlaying.track() else null
+        val playing = if (yt != null) NowPlaying.isPlaying() else m?.playing == true
+        val title = yt?.title ?: m?.title?.ifEmpty { null } ?: if (playing) "Đang phát từ điện thoại" else "Chưa phát nhạc"
+        val artist = if (yt != null) yt.artist else m?.artist ?: ""
         text(R.id.title, title); text(R.id.home_title, title)
-        text(R.id.artist, m?.artist ?: ""); text(R.id.home_artist, m?.artist ?: "")
-        text(R.id.source, p.name?.let { "Từ $it" } ?: "Kết nối Bluetooth với điện thoại để nghe nhạc")
-        val icon = if (m?.playing == true) R.drawable.ic_pause else R.drawable.ic_play
+        text(R.id.artist, artist); text(R.id.home_artist, artist)
+        for (id in intArrayOf(R.id.art, R.id.home_art)) showArt(v(id), yt)
+        music.onPlayerChanged()
+        youtube?.renderPlayButton()
+        placeEmbed()
+        text(R.id.source, if (yt != null) { if (yt.isLocal) "Từ ổ đĩa" else "Từ YouTube" } else p.name?.let { "Từ $it" } ?: "Kết nối Bluetooth với điện thoại để nghe nhạc")
+        val icon = if (playing) R.drawable.ic_pause else R.drawable.ic_play
         v<ImageView>(R.id.play).setImageResource(icon); v<ImageView>(R.id.home_play).setImageResource(icon)
         speed(); progress()
 
@@ -180,18 +294,25 @@ class MainActivity : Activity() {
         map.render(); renderCall(); renderEq(); renderSettings()
     }
 
+    private fun showArt(view: ImageView, track: Track?) {
+        val art = track?.thumbnail ?: ""
+        if (view.tag == art) return
+        view.tag = art
+        if (art.isEmpty()) view.setImageDrawable(null) else NowPlaying.showArt(view)
+    }
+
     // --- Nhạc ---
     private fun setupMedia() {
         for (id in intArrayOf(R.id.play, R.id.home_play)) click(id) { car.control(MediaCommand.TOGGLE) }
         for (id in intArrayOf(R.id.next, R.id.home_next)) click(id) { car.control(MediaCommand.NEXT) }
         for (id in intArrayOf(R.id.prev, R.id.home_prev)) click(id) { car.control(MediaCommand.PREV) }
-        click(R.id.home_media) { open(R.id.page_music) }
+        click(R.id.home_media) { open(if (car.player && NowPlaying.track()?.isLocal == false) R.id.page_youtube else R.id.page_music) }
         click(R.id.home_nav) { open(R.id.page_map) }
         click(R.id.home_google) { map.openGoogleMaps() }
         click(R.id.assistant) { if (!car.phone.assistant()) toast("Không mở được trợ lý qua Bluetooth") }
         click(R.id.night) {
             car.dayNight = car.dayNight.next(night)
-            if (car.night() != night) recreate() else renderDayNight()
+            if (car.night() != night && !updates.installing) recreate() else renderDayNight()
         }
         renderDayNight()
         for (id in intArrayOf(R.id.volume, R.id.eq_volume)) {
@@ -214,8 +335,8 @@ class MainActivity : Activity() {
     })
 
     private fun progress() {
-        val dur = car.phone.media?.durationMs ?: 0
-        val pos = car.phone.positionMs
+        val dur = if (car.player) NowPlaying.durationMs() else car.phone.media?.durationMs ?: 0
+        val pos = if (car.player) NowPlaying.positionMs() else car.phone.positionMs
         for (id in intArrayOf(R.id.progress, R.id.home_progress)) v<ProgressBar>(id).run { max = 1000; progress = if (dur > 0) (pos * 1000 / dur).toInt() else 0 }
         fun f(ms: Long) = "%d:%02d".format(ms / 60_000, ms / 1000 % 60)
         text(R.id.time, if (dur > 0) "${f(pos)} / ${f(dur)}" else "")
@@ -229,6 +350,7 @@ class MainActivity : Activity() {
         val grid = v<GridLayout>(R.id.keys)
         val gap = (3 * resources.displayMetrics.density).toInt()
         for (k in "123456789*0#") grid.addView(TextView(this, null, 0, R.style.Btn).apply {
+            setBackgroundResource(R.drawable.float_btn)
             text = k.toString(); textSize = 24f
             setOnClickListener { press(k) }
             if (k == '0') setOnLongClickListener { press('+'); true }
@@ -297,37 +419,49 @@ class MainActivity : Activity() {
         show(R.id.call_mic, car.phoneMic)
     }
 
-    // --- EQ ---
+    // --- EQ dùng chung cho nhạc điện thoại, YouTube và ổ đĩa ---
     private fun setupEq() {
         val row = v<LinearLayout>(R.id.presets)
         val d = resources.displayMetrics.density
-        for ((id, name) in EqPreset.ALL.map { it.id to it.label } + (EqPreset.CUSTOM to "Tự chỉnh"))
+        fun change(set: (EqConfig) -> EqConfig) { car.eq.config = set(car.eq.config); renderEq() }
+        EqPresets.NAMES.forEachIndexed { i, name ->
             row.addView(TextView(this, null, 0, R.style.Btn).apply {
-                text = name; tag = id
-                setOnClickListener { car.eq.select(id); renderEq() }
+                text = name
+                setOnClickListener { change { it.withGains(EqPresets.gains(i)) } }
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, (52 * d).toInt()).apply { rightMargin = (8 * d).toInt() })
-        click(R.id.eq_on) { car.eq.enabled = !car.eq.enabled; renderEq() }
-        v<EqView>(R.id.eq_view).onChange = { b, g -> car.eq.setGain(b, g); renderEq() }
-        slide(R.id.bass) { car.eq.bass = it }
-        slide(R.id.surround) { car.eq.surround = it }
+        }
+        click(R.id.eq_on) { change { it.withEnabled(!it.enabled) } }
+        click(R.id.eq_reset) { change { EqConfig.flat().withEnabled(it.enabled) } }
+        v<EqView>(R.id.eq_view).onChange = { g -> change { it.withGains(g) } }
+        // Mỗi nấc 0,5 dB; treble và khuếch đại có 0 dB ở giữa
+        slide(R.id.bass) { p -> change { it.withBass(p / 2f) } }
+        slide(R.id.treble) { p -> change { it.withTreble((p - 24) / 2f) } }
+        slide(R.id.preamp) { p -> change { it.withPreamp((p - 24) / 2f) } }
+        slide(R.id.surround) { p -> change { it.withWidth(p / 100f) } }
         val native = Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL)
             .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, 0).putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName)
         show(R.id.eq_native, native.resolveActivity(packageManager) != null)
         click(R.id.eq_native) { startActivityForResult(native, 2) } // bảng EQ cần biết app nào gọi
-        v<SeekBar>(R.id.bass).progress = car.eq.bass
-        v<SeekBar>(R.id.surround).progress = car.eq.surround
     }
 
     private fun renderEq() {
         val e = car.eq
-        v<EqView>(R.id.eq_view).show(e.centers, e.gains, e.maxGain, e.enabled)
-        v<View>(R.id.eq_on).isSelected = e.enabled
-        text(R.id.eq_on, if (e.enabled) "EQ bật" else "EQ tắt")
+        val c = e.config
+        v<EqView>(R.id.eq_view).show(c.gains(), c.enabled)
+        v<View>(R.id.eq_on).isSelected = c.enabled
+        text(R.id.eq_on, if (c.enabled) "EQ bật" else "EQ tắt")
         val row = v<LinearLayout>(R.id.presets)
-        for (i in 0 until row.childCount) row.getChildAt(i).run { isSelected = tag == e.preset }
-        v<View>(R.id.bass).isEnabled = e.hasBass
-        v<View>(R.id.surround).isEnabled = e.hasSurround
-        text(R.id.eq_status, e.error ?: if (e.enabled) car.eqPath.text else "EQ đang tắt")
+        val preset = EqPresets.match(c)
+        for (i in 0 until row.childCount) row.getChildAt(i).isSelected = i == preset
+        v<SeekBar>(R.id.bass).progress = (c.bass * 2).roundToInt(); text(R.id.bass_label, "Bass ${EqView.db(c.bass)}")
+        v<SeekBar>(R.id.treble).progress = (c.treble * 2).roundToInt() + 24; text(R.id.treble_label, "Treble ${EqView.db(c.treble)}")
+        v<SeekBar>(R.id.preamp).progress = (c.preamp * 2).roundToInt() + 24; text(R.id.preamp_label, "Khuếch đại ${EqView.db(c.preamp)}")
+        v<SeekBar>(R.id.surround).progress = (c.width * 100).roundToInt(); text(R.id.surround_label, "Vòm ${(c.width * 100).roundToInt()}%")
+        text(R.id.eq_status, when {
+            !c.enabled -> "EQ đang tắt"
+            e.playerActive -> "✓ Nhạc ${if (NowPlaying.track()?.isLocal == true) "trong ổ đĩa" else "YouTube"} đang đi qua EQ này"
+            else -> e.error ?: car.eqPath.text
+        })
     }
 
     // --- Cài đặt và kiểm tra phần cứng ---
@@ -336,13 +470,20 @@ class MainActivity : Activity() {
         click(R.id.set_bt) { go(Settings.ACTION_BLUETOOTH_SETTINGS) }
         click(R.id.set_wifi) { go(Settings.ACTION_WIFI_SETTINGS) }
         click(R.id.set_update) { updates.checkNow() }
-        text(R.id.set_version, "Phiên bản ${BuildConfig.VERSION_NAME} · Tác giả: Mr Hòa")
+        text(R.id.set_version, "AutoCar ${BuildConfig.VERSION_NAME}")
+        click(R.id.set_author) {
+            try { startActivity(Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", "nguyenvanhoa.dn89@gmail.com", null))) }
+            catch (e: ActivityNotFoundException) { toast("Đầu xe chưa có app gửi email") }
+        }
+        renderUpdate()
         click(R.id.set_visible) { go(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE) }
         fun bind(id: Int, value: Boolean, set: (Boolean) -> Unit) = v<Switch>(id).run { isChecked = value; setOnCheckedChangeListener { _, on -> set(on) } }
         bind(R.id.set_mic, car.phoneMic) { car.phoneMic = it }
         bind(R.id.set_voice, car.nav.voice) { car.nav.voice = it }
         bind(R.id.set_boot, car.autoStart) { car.autoStart = it }
     }
+
+    private fun renderUpdate() { text(R.id.set_update_status, updates.status); text(R.id.set_update, updates.button) }
 
     private fun renderSettings() {
         val p = car.phone
@@ -353,7 +494,7 @@ class MainActivity : Activity() {
             line(p.hasSink, "Nhạc Bluetooth (A2DP)", "do Android xử lý", "do app gốc của xe xử lý; EQ này có thể không tác động"),
             line(p.hasAvrcp, "Điều khiển nhạc (AVRCP)", "có; tên bài chỉ hiện nếu firmware của xe hỗ trợ", "không có, dùng app Bluetooth gốc"),
             line(p.hasHandsFree, "Cuộc gọi (HFP)", "có, âm thanh tự trả về điện thoại", "không có; để dùng mic điện thoại, tắt mục Cuộc gọi của xe trên điện thoại"),
-            line(car.eq.active, "EQ toàn hệ thống", "${car.eq.centers.size} băng tần", car.eq.error ?: "đang tắt"),
+            line(car.eq.active || car.eq.playerActive, "EQ toàn hệ thống", if (car.eq.playerActive) "đang nhường EQ của trình phát trong app" else "${car.eq.bandCount} băng tần", car.eq.error ?: "đang tắt"),
             "    " + car.eqPath.text,
             line(packageManager.hasSystemFeature(PackageManager.FEATURE_LOCATION_GPS), "GPS", "có", "không có, không hiện được vị trí xe"),
             line(car.nav.voiceReady == true, "Giọng đọc tiếng Việt", "có", "chưa có, cài bộ đọc tiếng Việt để nghe chỉ đường"),
@@ -361,5 +502,9 @@ class MainActivity : Activity() {
         ).joinToString("\n"))
     }
 
-    companion object { @Volatile var visible = false }
+    companion object {
+        @Volatile var visible = false
+        /** Trình phát nhúng đang chạy lúc màn hình được tạo lại để đổi ngày/đêm. */
+        private var resumeEmbed = false
+    }
 }

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ban ngày; ban đêm ở values-night. Nền và chữ giống :app, màu nhấn đỏ của YouTube. -->
+<resources>
+    <color name="yt_background">#F4F6FA</color>
+    <color name="yt_surface">#FFFFFF</color>
+    <color name="yt_surface_high">#E8ECF3</color>
+    <color name="yt_accent">#D32030</color>
+    <color name="yt_app_accent">#2563EB</color>
+    <color name="yt_accent_dim">#FBDADD</color>
+    <color name="yt_on_accent">#FFFFFF</color>
+    <color name="yt_text_primary">#111827</color>
+    <color name="yt_text_secondary">#566173</color>
+    <!-- Màn hình video luôn tối -->
+    <color name="yt_video_overlay">#CC0F1317</color>
+    <bool name="yt_light">true</bool>
+</resources>

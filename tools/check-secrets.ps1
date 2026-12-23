@@ -5,7 +5,7 @@ function Get-Value($file, $key) {
         [regex]::Match([IO.File]::ReadAllText("$root\$file"), "(?m)^$key=(.*)$").Groups[1].Value.Trim()
     }
 }
-$secrets = @((Get-Value 'keystore.properties' 'storePassword'), ('GOCSPX' + '-'), ('PRIVATE' + ' KEY')) | Where-Object { $_ }
+$secrets = @((Get-Value 'keystore.properties' 'storePassword'), (Get-Value 'oauth.properties' 'clientSecret'), ('GOCSPX' + '-'), ('PRIVATE' + ' KEY')) | Where-Object { $_ }
 $files = git -c safe.directory=* -c core.quotepath=false -C $root ls-files --cached
 if (-not $files) { throw 'Không đọc được danh sách tệp của git' }
 $bad = 0
