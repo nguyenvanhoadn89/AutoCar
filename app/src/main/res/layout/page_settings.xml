@@ -23,6 +23,7 @@
         <LinearLayout style="@style/SettingsCard">
             <TextView style="@style/Heading" android:text="Khi lái xe" android:layout_marginBottom="4dp" />
             <Switch android:id="@+id/set_mic" style="@style/Check" android:text="Nghe và nói cuộc gọi trên điện thoại (tắt: qua loa, mic của xe)" />
+            <Switch android:id="@+id/set_eq" style="@style/Check" android:text="Chỉnh EQ cả nhạc Bluetooth (tắt nếu nhạc bị ù)" />
             <Switch android:id="@+id/set_voice" style="@style/Check" android:text="Đọc chỉ dẫn đường" />
             <Switch android:id="@+id/set_boot" style="@style/Check" android:text="Tự mở khi nổ máy" />
         </LinearLayout>
@@ -32,6 +33,8 @@
         </LinearLayout>
         <LinearLayout style="@style/SettingsCard">
             <TextView style="@style/Heading" android:text="Kiểm tra đầu xe" />
+            <TextView android:id="@+id/set_report" style="@style/Btn" android:text="Ghi nhật ký ra tệp" android:layout_marginTop="8dp" android:layout_marginBottom="8dp" />
+            <TextView android:id="@+id/set_report_path" style="@style/T.Dim" android:maxLines="3" android:layout_marginBottom="8dp" android:visibility="gone" />
             <TextView android:id="@+id/set_diag" style="@style/T.Dim" android:maxLines="30" android:lineSpacingExtra="5dp" android:layout_marginTop="8dp" />
         </LinearLayout>
     </LinearLayout>

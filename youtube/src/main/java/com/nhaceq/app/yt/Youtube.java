@@ -408,6 +408,8 @@ public final class Youtube {
             STREAMS.put(videoId, streams);
             BLOCKED.remove(videoId);
             return streams;
+        } catch (LinkageError e) { // đầu xe thiếu một lớp Java: báo lỗi thay vì làm văng app
+            throw new IOException("Đầu xe không chạy được phần giải mã YouTube: " + e, e);
         } catch (SignInConfirmNotBotException | ReCaptchaException e) {
             BLOCKED.add(videoId);
             throw new BlockedException(e);

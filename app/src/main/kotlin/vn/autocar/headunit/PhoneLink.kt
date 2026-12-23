@@ -15,9 +15,7 @@ import android.os.Looper
 import android.os.Parcelable
 import android.os.SystemClock
 import android.view.KeyEvent
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import com.nhaceq.app.Diag
 
 enum class MediaCommand { PLAY, PAUSE, TOGGLE, NEXT, PREV }
 enum class CallState { IDLE, RINGING, ACTIVE }
@@ -141,12 +139,7 @@ class PhoneLink(private val context: Context, private val usePhoneMic: () -> Boo
     /** iPhone thường tự mở kênh thoại; chỉ xin khi nó không làm. */
     private val askForVoice = Runnable { if (!usePhoneMic()) applyCallPolicy() }
 
-    /** Vài sự kiện gần nhất, hiện ở "Kiểm tra đầu xe" để tìm lỗi trên xe thật. */
-    val log = ArrayDeque<String>()
-    fun note(s: String) {
-        if (log.size >= 16) log.removeAt(0)
-        log.add(SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(Date()) + "  " + s)
-    }
+    fun note(s: String) = Diag.note(s)
 
     fun answer() = withCaller { invoke(HEADSET_CLIENT, "acceptCall", arrayOf(BluetoothDevice::class.java, INT), it, 0) }
     fun hangUp() = withCaller {

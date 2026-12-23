@@ -73,6 +73,7 @@ public final class PlayerService extends MediaSessionService {
             @Override
             public void onIsPlayingChanged(boolean isPlaying) {
                 MediaItem item = player.getCurrentMediaItem();
+                Diag.note(isPlaying ? "trình phát: có tiếng" : "trình phát: dừng");
                 if (isPlaying && item != null) {
                     consecutiveErrors = 0;
                     addRecent(item);
@@ -89,6 +90,7 @@ public final class PlayerService extends MediaSessionService {
             @Override
             public void onPlayerError(PlaybackException error) {
                 android.util.Log.e("PlayerService", "Lỗi phát nhạc", error);
+                Diag.note("trình phát lỗi " + error.getErrorCodeName(), error);
                 // Bài bị chặn, đã xoá hoặc tệp hỏng: chuyển bài kế tiếp, nhưng không lặp vô hạn khi mất mạng
                 MediaItem item = player.getCurrentMediaItem();
                 if (error.getCause() instanceof Youtube.BlockedException) {

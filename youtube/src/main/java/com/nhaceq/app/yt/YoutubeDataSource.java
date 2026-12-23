@@ -156,6 +156,10 @@ public final class YoutubeDataSource extends BaseDataSource {
                 .header("User-Agent", HttpDownloader.USER_AGENT)
                 .header("Range", "bytes=" + position + "-" + last)
                 .build()).execute();
+        if (response.code() != 206) {
+            com.nhaceq.app.Diag.note("YouTube: máy chủ nhạc trả HTTP " + response.code()
+                    + (url.contains("ip=") && url.contains("%3A") ? " (IPv6)" : " (IPv4)"));
+        }
         return response.code();
     }
 

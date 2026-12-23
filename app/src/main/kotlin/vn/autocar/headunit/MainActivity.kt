@@ -41,6 +41,7 @@ import android.widget.TextView
 import android.widget.Toast
 import com.nhaceq.app.AppScreens
 import com.nhaceq.app.ClockCheck
+import com.nhaceq.app.Diag
 import com.nhaceq.app.EmbedPlayer
 import com.nhaceq.app.NowPlaying
 import com.nhaceq.app.SettingsPanel
@@ -460,6 +461,7 @@ class MainActivity : Activity(), EmbedPlayer.Host {
         text(R.id.eq_status, when {
             !c.enabled -> "EQ đang tắt"
             e.playerActive -> "✓ Nhạc ${if (NowPlaying.track()?.isLocal == true) "trong ổ đĩa" else "YouTube"} đang đi qua EQ này"
+            !car.systemEq -> "Áp dụng cho YouTube và ổ đĩa. Muốn chỉnh cả nhạc Bluetooth, bật mục EQ trong Cài đặt."
             else -> e.error ?: car.eqPath.text
         })
     }
@@ -479,6 +481,17 @@ class MainActivity : Activity(), EmbedPlayer.Host {
         click(R.id.set_visible) { go(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE) }
         fun bind(id: Int, value: Boolean, set: (Boolean) -> Unit) = v<Switch>(id).run { isChecked = value; setOnCheckedChangeListener { _, on -> set(on) } }
         bind(R.id.set_mic, car.phoneMic) { car.phoneMic = it }
+        bind(R.id.set_eq, car.systemEq) { car.systemEq = it; renderEq() }
+        click(R.id.set_report) {
+            val button = v<TextView>(R.id.set_report)
+            if (!button.isEnabled) return@click
+            button.isEnabled = false; button.text = "Đang ghi…"
+            val status = v<TextView>(R.id.set_diag).text.toString()
+            Thread {
+                val result = try { "Đã ghi: " + Report.write(applicationContext, status).first().path } catch (e: Exception) { "Không ghi được: ${e.message}" }
+                runOnUiThread { if (!isDestroyed) { button.isEnabled = true; button.text = "Ghi nhật ký ra tệp"; text(R.id.set_report_path, result); show(R.id.set_report_path, true) } }
+            }.start()
+        }
         bind(R.id.set_voice, car.nav.voice) { car.nav.voice = it }
         bind(R.id.set_boot, car.autoStart) { car.autoStart = it }
     }
@@ -494,12 +507,12 @@ class MainActivity : Activity(), EmbedPlayer.Host {
             line(p.hasSink, "Nhạc Bluetooth (A2DP)", "do Android xử lý", "do app gốc của xe xử lý; EQ này có thể không tác động"),
             line(p.hasAvrcp, "Điều khiển nhạc (AVRCP)", "có; tên bài chỉ hiện nếu firmware của xe hỗ trợ", "không có, dùng app Bluetooth gốc"),
             line(p.hasHandsFree, "Cuộc gọi (HFP)", if (car.phoneMic) "có, nghe và nói trên điện thoại" else "có, nghe và nói qua loa, mic của xe", "không có; để dùng mic điện thoại, tắt mục Cuộc gọi của xe trên điện thoại"),
-            line(car.eq.active || car.eq.playerActive || car.eq.flat, "EQ toàn hệ thống", if (car.eq.flat) "đang phẳng nên không can thiệp vào âm thanh" else if (car.eq.playerActive) "đang nhường EQ của trình phát trong app" else "${car.eq.bandCount} băng tần", car.eq.error ?: "đang tắt"),
-            "    " + car.eqPath.text,
+            if (!car.systemEq) "✓ EQ toàn hệ thống: đang tắt, app không can thiệp vào nhạc Bluetooth" else line(car.eq.active || car.eq.playerActive || car.eq.flat, "EQ toàn hệ thống", if (car.eq.flat) "đang phẳng nên không can thiệp vào âm thanh" else if (car.eq.playerActive) "đang nhường EQ của trình phát trong app" else "${car.eq.bandCount} băng tần", car.eq.error ?: "đang tắt"),
+            if (car.systemEq) "    " + car.eqPath.text else "",
             line(packageManager.hasSystemFeature(PackageManager.FEATURE_LOCATION_GPS), "GPS", "có", "không có, không hiện được vị trí xe"),
             line(car.nav.voiceReady == true, "Giọng đọc tiếng Việt", "có", "chưa có, cài bộ đọc tiếng Việt để nghe chỉ đường"),
             "Đầu xe: ${Build.MANUFACTURER} ${Build.MODEL} · ${Build.HARDWARE} · ${Build.DISPLAY} · Android ${Build.VERSION.RELEASE}",
-        ).plus(if (p.log.isEmpty()) emptyList() else listOf("", "Nhật ký Bluetooth:") + p.log).joinToString("\n"))
+        ).filter { it.isNotEmpty() }.plus(Diag.lines().let { if (it.isEmpty()) it else listOf("", "Nhật ký:") + it }).joinToString("\n"))
     }
 
     companion object {

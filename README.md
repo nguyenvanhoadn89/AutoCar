@@ -22,7 +22,7 @@ App tự báo khi có bản mới, hoặc bấm **Cài đặt > Kiểm tra cập
 - **Google Maps**: chuyển điểm đến sang app Google Maps đã cài trên xe bằng một nút bấm
 - **Nhạc từ điện thoại**: phát, dừng, chuyển bài, dùng được phím trên vô lăng; hiện tên bài nếu firmware của xe hỗ trợ
 - **Nhạc trong ổ đĩa**: bộ nhớ trong, thẻ nhớ và ổ USB, xếp theo từng thư mục
-- **EQ dùng chung** cho nhạc điện thoại, YouTube và ổ đĩa: 10 băng tần, 12 mẫu có sẵn (Bolero, Pop, Rock, EDM...), bass,
+- **EQ dùng chung** cho YouTube, ổ đĩa và nhạc điện thoại (nhạc điện thoại phải bật thêm trong Cài đặt, vì có đầu xe bị ù): 10 băng tần, 12 mẫu có sẵn (Bolero, Pop, Rock, EDM...), bass,
   treble, khuếch đại, âm vòm; trang EQ báo rõ nhạc có đang đi qua EQ hay không
 - **Có cuộc gọi thì nhạc tự dừng, gọi xong tự phát lại**, dù đang nghe Bluetooth, ổ đĩa hay YouTube
 - **YouTube**: gợi ý, thịnh hành, playlist, nghe gần đây và yêu thích theo hàng ngang; nút tìm kiếm; nghe nhạc hoặc xem video
@@ -42,7 +42,8 @@ Vai trò "phía xe" của Bluetooth do hãng đầu xe quyết định. Mục **
 - Đầu xe dùng module Bluetooth riêng thì nhạc và cuộc gọi vẫn nằm trong app Bluetooth gốc, và EQ có thể không tác động
   vì âm thanh không đi qua Android.
 - Muốn nghe gọi trên điện thoại mà tiếng vẫn sang xe thì tắt mục **Cuộc gọi** của xe trong cài đặt Bluetooth trên điện thoại.
-- Mục này cũng có nhật ký Bluetooth gần nhất, hữu ích khi nhạc tự dừng hoặc cuộc gọi không có tiếng.
+- Mục này cũng có nhật ký gần nhất của Bluetooth và YouTube. Nút **Ghi nhật ký ra tệp** lưu bản đầy đủ vào USB, thẻ nhớ
+  hoặc thư mục Download; app không tự gửi tệp đi đâu.
 
 Muốn đổi mũi tên trong Google Maps thành ô tô: khi đang dẫn đường, chạm vào mũi tên rồi chọn hình xe.
 

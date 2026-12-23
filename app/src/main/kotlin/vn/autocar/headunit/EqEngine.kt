@@ -13,7 +13,7 @@ import kotlin.math.roundToInt
  * Lớp này áp cùng cấu hình lên session 0 (đầu ra chung) cho âm thanh còn lại, gồm nhạc Bluetooth
  * của điện thoại nếu đầu xe giải mã A2DP bằng Android.
  */
-class EqEngine(private val context: Context) {
+class EqEngine(private val context: Context, private val allowed: () -> Boolean) {
     private val store by lazy { EqStore.get(context) }
     private var eq: Equalizer? = null
     private var bassFx: BassBoost? = null
@@ -32,7 +32,7 @@ class EqEngine(private val context: Context) {
         set(v) { if (field != v) { field = v; apply() } }
     /** EQ phẳng thì không chỉnh gì, nên cũng không gắn hiệu ứng: ở một số đầu xe chỉ gắn thôi đã làm nhạc Bluetooth bị ù. */
     val flat get() = config.run { gains().all { it == 0f } && preamp == 0f && bass == 0f && treble == 0f && width == 0f }
-    private val wanted get() = config.enabled && !playerActive && !flat
+    private val wanted get() = allowed() && config.enabled && !playerActive && !flat
 
     private fun attach() {
         if (eq != null) return

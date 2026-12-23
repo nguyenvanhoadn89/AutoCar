@@ -74,6 +74,11 @@ final class SmoothVideo implements AnalyticsListener {
         }
     }
 
+    @Override
+    public void onAudioSinkError(@NonNull EventTime time, @NonNull Exception e) {
+        Diag.note("loa của Android báo lỗi", e);
+    }
+
     private void lower() {
         restart();
         // PlayerService tự mở lại bài ở đúng vị trí khi độ nét đổi

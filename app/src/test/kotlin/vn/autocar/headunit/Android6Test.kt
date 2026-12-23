@@ -255,11 +255,20 @@ class Android6Test {
         fun effect() = org.robolectric.util.ReflectionHelpers.getField<Any?>(app.core.eq, "eq")
         val store = com.nhaceq.app.eq.EqStore.get(app)
         app.core.eq.config = com.nhaceq.app.eq.EqConfig.flat(); assertNull(effect())
-        app.core.eq.config = store.config().withBass(6f); assertTrue(effect() != null || app.core.eq.error != null)
+        app.core.eq.config = store.config().withBass(6f); assertNull("mặc định không đụng tới nhạc Bluetooth", effect())
+        app.core.systemEq = true; assertTrue(effect() != null || app.core.eq.error != null)
         app.core.eq.config = com.nhaceq.app.eq.EqConfig.flat(); assertNull(effect())
         assertFalse("mặc định nghe gọi qua loa xe", app.core.phoneMic)
         app.sendBroadcast(Intent(PhoneLink.SINK_PLAYING).putExtra(android.bluetooth.BluetoothProfile.EXTRA_STATE, 10)); idle()
-        assertTrue(app.core.phone.log.last().endsWith("nhạc: phát"))
+        assertTrue(com.nhaceq.app.Diag.lines().last().endsWith("nhạc: phát"))
+    }
+
+    @Test fun reportHasReasonsWithAndWithoutRoot() {
+        com.nhaceq.app.Diag.note("trình phát lỗi", java.io.IOException("ngoài", IllegalStateException("gốc rễ")))
+        val plain = Report.write(app, "trạng thái") { if (it[0] == "logcat") "nhật ký app" else throw java.io.IOException("không có su") }.last().readText()
+        assertTrue(plain.contains("root: false") && plain.contains("gốc rễ") && plain.contains("nhật ký app"))
+        val rooted = Report.write(app, "trạng thái") { if (it.last() == "id") "uid=0(root)" else "kết quả ${it.last()}" }.last().readText()
+        assertTrue(rooted.contains("root: true") && rooted.contains("kết quả dumpsys audio"))
     }
 
     @Test fun nightStartsAt18() {

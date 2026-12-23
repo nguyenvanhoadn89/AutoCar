@@ -5,7 +5,9 @@ import android.app.Activity;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.ViewGroup;
+import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -101,6 +103,17 @@ public final class EmbedPlayer implements NowPlaying.Embed {
                 return true; // không rời khỏi trình phát
             }
         });
+        Diag.note("YouTube chặn lấy luồng, mở trình phát chính thức; WebView "
+                + settings.getUserAgentString().replaceFirst(".*(Chrome/[\\d.]+).*", "$1"));
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(ConsoleMessage message) {
+                if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+                    Diag.note("WebView: " + message.message().substring(0, Math.min(160, message.message().length())));
+                }
+                return true;
+            }
+        });
         web.addJavascriptInterface(new Bridge(), "App");
         container.addView(web, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -108,6 +121,7 @@ public final class EmbedPlayer implements NowPlaying.Embed {
         web.loadDataWithBaseURL("https://" + activity.getPackageName(), page(), "text/html", "utf-8", null);
         main.postDelayed(() -> {
             if (!ready) {
+                Diag.note("trình phát chính thức không tải xong sau 30 giây");
                 fail(R.string.yt_embed_failed);
             }
         }, LOAD_TIMEOUT_MS);
@@ -170,7 +184,7 @@ public final class EmbedPlayer implements NowPlaying.Embed {
         if (closed) {
             return;
         }
-        android.util.Log.w("EmbedPlayer", "Trình phát YouTube báo lỗi " + code + " với " + loadedId);
+        Diag.note("trình phát chính thức báo lỗi " + code + " với " + loadedId);
         if (++errors >= MAX_ERRORS || !next()) {
             fail(R.string.yt_embed_not_allowed);
         }

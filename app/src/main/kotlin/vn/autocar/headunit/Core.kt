@@ -79,7 +79,9 @@ class BootReceiver : BroadcastReceiver() {
 /** Trạng thái chung của xe. Mọi thuộc tính chỉ đọc/ghi trên luồng chính. */
 class Core(val app: Application) {
     val prefs: SharedPreferences = app.getSharedPreferences("car", Context.MODE_PRIVATE)
-    val eq = EqEngine(app)
+    val eq = EqEngine(app) { systemEq }
+    /** Áp EQ lên đầu ra chung của Android, gồm nhạc Bluetooth. Mặc định tắt vì có đầu xe bị ù khi gắn hiệu ứng vào đây. */
+    var systemEq: Boolean get() = prefs.getBoolean("system_eq", false); set(v) { prefs.edit().putBoolean("system_eq", v).apply(); eq.refresh() }
     val music = MusicLibrary(app)
     val phone = PhoneLink(app, { phoneMic }, ::changed)
     /** Mã TLS gốc chỉ nạp ở lần dùng mạng đầu tiên. */
