@@ -47,6 +47,8 @@
             <TextView style="@style/T.Dim" android:maxLines="3" android:text="Khi tắt, cột nhạc Bluetooth chỉ nhảy mô phỏng. Hãy tắt nếu nhạc điện thoại bị ù hoặc tự dừng. Nhạc trong ổ đĩa luôn nhảy theo tiếng thật." />
             <Switch android:id="@+id/set_google_nav" style="@style/Check" android:text="Dẫn đường bằng Google Maps" />
             <Switch android:id="@+id/set_voice" style="@style/Check" android:text="Đọc chỉ dẫn đường" />
+            <Switch android:id="@+id/set_weather" style="@style/Check" android:text="Hiện thời tiết ở Trang chính" />
+            <TextView style="@style/T.Dim" android:maxLines="2" android:text="Dữ liệu của Open-Meteo.com. App chỉ gửi vị trí làm tròn khoảng 10 km." />
             <Switch android:id="@+id/set_boot" style="@style/Check" android:text="Tự mở khi nổ máy" />
         </LinearLayout>
         <LinearLayout android:id="@+id/set_youtube" style="@style/SettingsCard" android:padding="2dp">

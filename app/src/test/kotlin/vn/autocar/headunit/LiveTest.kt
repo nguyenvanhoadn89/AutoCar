@@ -53,6 +53,12 @@ class LiveTest {
         }
     }
 
+    @Test fun readsWeatherInDaNang() {
+        val w = MapService(http("TLSv1.3")).weather(LatLon(16.1, 108.2))
+        println("thời tiết: $w")
+        assertTrue(w.temp in 5..45 && w.sky.isNotEmpty() && w.rain in 0..100)
+    }
+
     @Test fun namesRoadsInVietnam() {
         val maps = MapService(http("TLSv1.3"))
         val names = listOf(LatLon(16.0680, 108.2230) to null, LatLon(16.0680, 108.2230) to 90f, LatLon(21.0245, 105.8412) to null).map { (at, heading) -> maps.road(at, heading) }

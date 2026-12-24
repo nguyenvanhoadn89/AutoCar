@@ -2,6 +2,7 @@ package vn.autocar.headunit
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -9,10 +10,12 @@ import android.graphics.Color
 import android.net.Uri
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.ArrayAdapter
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast
@@ -80,6 +83,7 @@ class MapScreen(private val a: Activity, private val nav: Navigator) {
         results.setOnItemClickListener { l, _, i, _ -> choose((l.getItemAtPosition(i) as Row).place) }
         v<View>(R.id.trip_go).setOnClickListener { if (nav.useGoogle && nav.destination != null) { if (openGoogleMaps()) nav.stop() } else if (nav.route == null) nav.findRoute() else { follow = true; nav.startGuiding() } }
         v<View>(R.id.trip_stop).setOnClickListener { nav.stop() }
+        v<View>(R.id.trip_save).setOnClickListener { nav.destination?.let(::save) }
     }
 
     private fun marker(icon: Int, anchorY: Float) = Marker(map).apply {
@@ -115,6 +119,53 @@ class MapScreen(private val a: Activity, private val nav: Navigator) {
             if (list == null) toast("Không tìm được, kiểm tra Internet")
             else { show(list); if (list.isEmpty()) toast("Không thấy \"$q\". Thử gõ tên khác hoặc thêm tên thành phố") }
         }
+    }
+
+    /** Hỏi có đi tiếp chuyến đi dở trước khi tắt máy không. */
+    fun askResume() {
+        val to = nav.pending ?: return
+        AlertDialog.Builder(a).setTitle("Đi tiếp tới ${to.name}?").setMessage(to.detail)
+            .setPositiveButton("Đi tiếp") { _, _ -> follow = true; nav.resumeTrip() }.setNegativeButton("Không") { _, _ -> nav.dropTrip() }.show()
+    }
+
+    private fun save(p: Place) {
+        AlertDialog.Builder(a).setTitle("Lưu ${p.name}").setItems(arrayOf("Đặt làm Nhà", "Đặt làm Cơ quan", "Ghim với tên riêng")) { _, i ->
+            if (i == 2) name(p) else { val to = if (i == 0) Navigator.HOME else Navigator.WORK; nav.setShortcut(to, p); toast("Đã đặt $to") }
+        }.show()
+    }
+
+    private fun name(p: Place) {
+        val field = EditText(a).apply { setText(p.name); selectAll(); setSingleLine(); imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI }
+        AlertDialog.Builder(a).setTitle("Tên địa điểm").setView(field).setNegativeButton("Huỷ", null)
+            .setPositiveButton("Lưu") { _, _ -> nav.pin(p.copy(name = field.text.toString().trim().ifEmpty { p.name })); toast("Đã ghim") }.show()
+    }
+
+    private fun remove(what: String, run: () -> Unit): Boolean {
+        AlertDialog.Builder(a).setTitle("Xoá $what khỏi bản đồ?").setPositiveButton("Xoá") { _, _ -> run() }.setNegativeButton("Huỷ", null).show()
+        return true
+    }
+
+    private var shownPlaces: List<Any?>? = null
+    /** Hàng nút dưới ô tìm kiếm: chuyến đi dở, Nhà, Cơ quan và các nơi đã ghim. */
+    private fun renderPlaces() {
+        val pending = nav.pending; val home = nav.shortcut(Navigator.HOME); val work = nav.shortcut(Navigator.WORK); val pins = nav.pins
+        val now = listOf(pending, home, work, pins)
+        if (now == shownPlaces) return
+        shownPlaces = now
+        val row = v<LinearLayout>(R.id.places_row)
+        row.removeAllViews()
+        fun add(label: String, tap: () -> Unit, hold: (() -> Boolean)?) = row.addView(TextView(a, null, 0, R.style.Btn).apply {
+            text = label; maxLines = 1; maxWidth = (260 * d).toInt(); ellipsize = android.text.TextUtils.TruncateAt.END
+            setBackgroundResource(R.drawable.float_btn); elevation = 3 * d
+            setOnClickListener { tap() }
+            if (hold != null) setOnLongClickListener { hold() }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (52 * d).toInt()).apply { rightMargin = (8 * d).toInt() })
+        if (pending != null) add("Đi tiếp: ${pending.name}", ::askResume, null)
+        for ((name, place) in listOf(Navigator.HOME to home, Navigator.WORK to work)) {
+            if (place != null) add(name, { choose(place) }) { remove(name) { nav.setShortcut(name, null) } }
+            else add("Đặt $name", { toast("Tìm địa chỉ hoặc nhấn giữ một điểm trên bản đồ, rồi bấm Lưu") }, null)
+        }
+        for (p in pins) add(p.name, { choose(p) }) { remove(p.name) { nav.unpin(p) } }
     }
 
     private fun choose(p: Place) { closeSearch(); input.setText(""); follow = false; nav.select(p) }
@@ -186,6 +237,9 @@ class MapScreen(private val a: Activity, private val nav: Navigator) {
         vis(R.id.turn, nav.guiding); vis(R.id.search_box, !nav.guiding)
         vis(R.id.trip, (dest != null || nav.message != null) && results.visibility != View.VISIBLE)
         vis(R.id.trip_go, dest != null && !nav.guiding && !nav.busy)
+        vis(R.id.trip_save, dest != null && !nav.guiding)
+        vis(R.id.places, dest == null && results.visibility != View.VISIBLE)
+        renderPlaces()
         v<TextView>(R.id.trip_go).text = if (route == null && !nav.useGoogle) "Tìm lại" else "Dẫn đường"
         v<TextView>(R.id.trip_stop).text = if (nav.guiding) "Dừng" else if (dest == null) "Đóng" else "Huỷ"
         v<View>(R.id.turn_icon).rotation = (p?.next?.angle?.takeIf { !nav.lost } ?: 0).toFloat()

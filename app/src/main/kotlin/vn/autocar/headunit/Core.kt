@@ -96,6 +96,8 @@ class Core(val app: Application) {
         override fun route(from: LatLon, to: LatLon, heading: Float?) = service.route(from, to, heading)
         override fun road(at: LatLon, heading: Float?) = service.road(at, heading)
     }, ::changed)
+    val weather = WeatherWatch(Handler(Looper.getMainLooper()), { MapService(http).weather(it) }, ::changed)
+    var showWeather: Boolean get() = prefs.getBoolean("weather", true); set(v) { prefs.edit().putBoolean("weather", v).apply(); changed() }
     /** Đo tiếng thật của nhạc Bluetooth cho cột nhạc, xem [SoundLevels]. */
     var realBars: Boolean get() = prefs.getBoolean("real_bars", false); set(v) = prefs.edit().putBoolean("real_bars", v).apply()
     private val listeners = LinkedHashSet<() -> Unit>()
@@ -118,7 +120,7 @@ class Core(val app: Application) {
     }
 
     private val gps = object : LocationListener {
-        override fun onLocationChanged(l: Location) { tunnel.onFix(SystemClock.elapsedRealtime(), l.speed); nav.onLocation(l) }
+        override fun onLocationChanged(l: Location) { tunnel.onFix(SystemClock.elapsedRealtime(), l.speed); if (showWeather) weather.onLocation(l); nav.onLocation(l) }
         @Deprecated("Deprecated in Java") override fun onStatusChanged(p: String?, s: Int, e: Bundle?) {}
         override fun onProviderEnabled(p: String) {}
         override fun onProviderDisabled(p: String) = tunnel.restart()
@@ -184,6 +186,8 @@ class Core(val app: Application) {
             })
         } }
         NowPlaying.setListener(::changed)
+        // Chỉ hạ tiếng trình phát trong app. Không xin audio focus: đầu xe TS mất focus là dừng nhạc điện thoại.
+        nav.duck = NowPlaying::duck
         changed()
         handler.post(watchSound)
     }

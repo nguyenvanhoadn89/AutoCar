@@ -111,6 +111,9 @@ class MapService(private val http: OkHttpClient) : MapSource {
         return name ?: parseAddress(get("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&accept-language=vi&lat=%.6f&lon=%.6f".format(Locale.US, at.lat, at.lon)))
     }
 
+    /** Thời tiết hiện tại và khả năng mưa 3 giờ tới (Open-Meteo, không cần khoá). */
+    fun weather(at: LatLon): Weather = Weather.parse(get("https://api.open-meteo.com/v1/forecast?latitude=%.1f&longitude=%.1f&current=temperature_2m,weather_code&hourly=precipitation_probability&forecast_hours=4&timezone=auto".format(Locale.US, at.lat, at.lon)))
+
     private fun get(url: String): String =
         http.newCall(Request.Builder().url(url).header("User-Agent", USER_AGENT).build()).execute().use {
             val body = it.body?.string() ?: ""

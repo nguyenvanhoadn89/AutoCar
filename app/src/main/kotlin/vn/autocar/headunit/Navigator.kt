@@ -3,7 +3,9 @@ package vn.autocar.headunit
 import android.content.Context
 import android.location.Location
 import android.os.Handler
+import android.os.SystemClock
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -66,9 +68,31 @@ class Navigator(private val context: Context, private val main: Handler, private
         }
     }
 
+    /** Chuyến đi dở khi tắt máy, chờ người dùng chọn đi tiếp hay không. */
+    var pending: Place? = savedTrip(); private set
+    private var pendingSince = 0L
+    private var guideWhenReady = false
+
+    private fun savedTrip(): Place? {
+        val json = prefs.getString("trip", null) ?: return null
+        return if (abs(System.currentTimeMillis() - prefs.getLong("trip_at", 0)) < TRIP_KEPT) parse(json).firstOrNull() else null
+    }
+
+    fun resumeTrip() { val to = pending ?: return; select(to); guideWhenReady = true }
+    fun dropTrip() { pending = null; prefs.edit().remove("trip").apply(); changed() }
+
+    /** Đã tới nơi, hoặc chạy một lúc mà không chọn: thôi hỏi để trả chỗ cho tên đường. */
+    private fun expireTrip() {
+        val to = pending ?: return
+        val now = SystemClock.elapsedRealtime()
+        if (pendingSince == 0L) pendingSince = now
+        if (now - pendingSince > ASK_FOR || here!!.distanceTo(to.at) < 300) dropTrip()
+    }
+
     fun onLocation(l: Location) {
         val first = location == null
         location = l
+        expireTrip()
         val r = route
         val to = destination
         if (r != null && to != null && guiding) {
@@ -121,7 +145,8 @@ class Navigator(private val context: Context, private val main: Handler, private
     }
 
     fun select(p: Place) {
-        destination = p; route = null; progress = null; guiding = false; lost = false
+        destination = p; route = null; progress = null; guiding = false; lost = false; guideWhenReady = false
+        pending = null; prefs.edit().remove("trip").apply()
         saveRecent(p)
         findRoute()
     }
@@ -131,12 +156,14 @@ class Navigator(private val context: Context, private val main: Handler, private
         guiding = true; offCount = 0; wrongWay = 0; lost = false; spokenStep = null
         progress = here?.let { r.progress(it) }
         progress?.let { announce(it) }
+        destination?.let { prefs.edit().putString("trip", json(listOf(it))).putLong("trip_at", System.currentTimeMillis()).apply() }
         changed()
     }
 
     fun stop() {
         request++
-        destination = null; route = null; progress = null; guiding = false; busy = false; message = null; lost = false
+        destination = null; route = null; progress = null; guiding = false; busy = false; message = null; lost = false; guideWhenReady = false
+        prefs.edit().remove("trip").apply()
         changed()
     }
 
@@ -154,7 +181,8 @@ class Navigator(private val context: Context, private val main: Handler, private
             busy = false
             r.onSuccess { found ->
                 if (found == null) message = "Không có đường ô tô tới đây"
-                else { route = found; progress = here?.let { found.progress(it) }; spokenStep = null; lost = false; offCount = 0; wrongWay = 0 }
+                else { route = found; progress = here?.let { found.progress(it) }; spokenStep = null; lost = false; offCount = 0; wrongWay = 0
+                    if (guideWhenReady) { guideWhenReady = false; startGuiding() } }
             }.onFailure { message = "Không tải được đường đi, kiểm tra Internet" }
             changed()
         }
@@ -168,15 +196,33 @@ class Navigator(private val context: Context, private val main: Handler, private
     }
 
     /** Các điểm đến gần đây, mới nhất trước. */
-    fun recents(): List<Place> = try { MapService.parsePlaces(prefs.getString("recent", "[]")!!) } catch (e: IOException) { emptyList() }
+    fun recents(): List<Place> = parse(prefs.getString("recent", "[]")!!)
 
-    private fun saveRecent(p: Place) {
+    private fun parse(json: String) = try { MapService.parsePlaces(json) } catch (e: IOException) { emptyList() }
+    private fun json(places: List<Place>): String {
         val a = org.json.JSONArray()
-        (listOf(p) + recents().filter { it.at.distanceTo(p.at) > 20 }).take(15).forEach {
+        places.forEach {
             a.put(org.json.JSONObject().put("name", it.name).put("display_name", "${it.name}, ${it.detail}")
                 .put("lat", it.at.lat.toString()).put("lon", it.at.lon.toString()))
         }
-        prefs.edit().putString("recent", a.toString()).apply()
+        return a.toString()
+    }
+
+    /** Nhà, cơ quan: tên luôn là [HOME], [WORK]; địa chỉ nằm ở phần chi tiết. */
+    fun shortcut(name: String): Place? = parse(prefs.getString("saved_$name", "[]")!!).firstOrNull()
+    fun setShortcut(name: String, p: Place?) {
+        if (p == null) prefs.edit().remove("saved_$name").apply()
+        else prefs.edit().putString("saved_$name", json(listOf(Place(name, listOf(p.name, p.detail).filter { it.isNotEmpty() && it != name }.joinToString(", "), p.at)))).apply()
+        changed()
+    }
+
+    val pins: List<Place> get() = parse(prefs.getString("pins", "[]")!!)
+    fun pin(p: Place) = savePins(listOf(p) + pins.filter { it.at.distanceTo(p.at) > 20 })
+    fun unpin(p: Place) = savePins(pins - p)
+    private fun savePins(list: List<Place>) { prefs.edit().putString("pins", json(list.take(20))).apply(); changed() }
+
+    private fun saveRecent(p: Place) {
+        prefs.edit().putString("recent", json((listOf(p) + recents().filter { it.at.distanceTo(p.at) > 20 }).take(15))).apply()
     }
 
     private var tts: TextToSpeech? = null
@@ -188,9 +234,33 @@ class Navigator(private val context: Context, private val main: Handler, private
         tts = TextToSpeech(context) { status -> main.post {
             val vi = Locale.forLanguageTag("vi-VN")
             voiceReady = status == TextToSpeech.SUCCESS && tts!!.setLanguage(vi) >= TextToSpeech.LANG_AVAILABLE
+            tts!!.setOnUtteranceProgressListener(speech)
             changed()
         } }
     }
 
-    private fun speak(text: String) { if (voice && voiceReady == true) tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "nav") }
+    /** Hạ (true) và trả lại (false) tiếng nhạc quanh mỗi câu đọc. */
+    var duck: (Boolean) -> Unit = {}
+    private var said = 0
+    private val unduck = Runnable { duck(false) }
+
+    /** Android gọi ở luồng khác. Câu bị câu sau chen ngang thì không trả tiếng nhạc giữa chừng. */
+    internal val speech = object : UtteranceProgressListener() {
+        override fun onStart(id: String) { main.post { main.removeCallbacks(unduck); duck(true); main.postDelayed(unduck, 15_000) } } // phòng khi bộ đọc không báo xong
+        override fun onDone(id: String) = finished(id)
+        @Deprecated("Deprecated in Java") override fun onError(id: String) = finished(id)
+        override fun onError(id: String, code: Int) = finished(id)
+        override fun onStop(id: String, interrupted: Boolean) = finished(id)
+        private fun finished(id: String) { main.post { if (id == "nav$said") { main.removeCallbacks(unduck); duck(false) } } }
+    }
+
+    private fun speak(text: String) { if (voice && voiceReady == true) tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "nav${++said}") }
+
+    companion object {
+        const val HOME = "Nhà"
+        const val WORK = "Cơ quan"
+        /** Để lâu hơn thì chắc không còn là chuyến đó. */
+        private const val TRIP_KEPT = 12 * 3_600_000L
+        private const val ASK_FOR = 10 * 60_000L
+    }
 }

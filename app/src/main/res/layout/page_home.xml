@@ -15,6 +15,11 @@
             <TextView android:id="@+id/speed" style="@style/T" android:textColor="#FFFFFF" android:textSize="@dimen/speed" android:textStyle="bold" android:fontFamily="sans-serif-condensed" android:includeFontPadding="false" android:text="--" />
             <TextView style="@style/T" android:textColor="#D9FFFFFF" android:textSize="15sp" android:text="km/h" />
         </LinearLayout>
+        <!-- Cùng chỗ với giờ đến: đang dẫn đường thì nhường chỗ -->
+        <LinearLayout android:id="@+id/weather" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="bottom|right" android:layout_margin="@dimen/page_pad" android:minWidth="@dimen/speed_width" android:gravity="center_horizontal" android:padding="10dp" android:background="@drawable/cluster" android:orientation="vertical" android:visibility="gone">
+            <TextView android:id="@+id/weather_temp" style="@style/T" android:textColor="#FFFFFF" android:textSize="@dimen/eta_time" android:textStyle="bold" android:fontFamily="sans-serif-condensed" android:includeFontPadding="false" />
+            <TextView android:id="@+id/weather_text" style="@style/T" android:layout_marginTop="2dp" android:gravity="center" android:maxLines="2" android:textColor="#D9FFFFFF" android:textSize="15sp" />
+        </LinearLayout>
         <LinearLayout android:id="@+id/eta" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="bottom|right" android:layout_margin="@dimen/page_pad" android:minWidth="@dimen/speed_width" android:gravity="center_horizontal" android:padding="10dp" android:background="@drawable/cluster" android:orientation="vertical">
             <TextView style="@style/T" android:textColor="#D9FFFFFF" android:textSize="15sp" android:text="Đến lúc" />
             <TextView android:id="@+id/eta_time" style="@style/T" android:textColor="#FFFFFF" android:textSize="@dimen/eta_time" android:textStyle="bold" android:fontFamily="sans-serif-condensed" android:includeFontPadding="false" />

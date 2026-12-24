@@ -288,14 +288,20 @@ class MainActivity : Activity(), EmbedPlayer.Host {
 
         val nav = car.nav
         val step = nav.progress?.takeIf { nav.guiding }
-        text(R.id.nav_title, step?.let { if (nav.lost) "Đi lệch đường" else Route.formatDistance(it.toNext) } ?: nav.destination?.name ?: nav.road ?: "Đi đâu?")
-        text(R.id.nav_text, nav.instruction ?: if (nav.destination != null) "Chạm để xem đường đi và bắt đầu" else if (nav.road != null) "Chạm để chọn điểm đến" else "Chạm để tìm địa điểm")
+        text(R.id.nav_title, step?.let { if (nav.lost) "Đi lệch đường" else Route.formatDistance(it.toNext) } ?: nav.destination?.name ?: nav.pending?.let { "Đi tiếp tới ${it.name}?" } ?: nav.road ?: "Đi đâu?")
+        text(R.id.nav_text, nav.instruction ?: if (nav.destination != null) "Chạm để xem đường đi và bắt đầu" else if (nav.pending != null) "Chạm để chọn" else if (nav.road != null) "Chạm để chọn điểm đến" else "Chạm để tìm địa điểm")
         v<TextView>(R.id.nav_title).textSize = if (step != null) 36f else 26f
         v<ImageView>(R.id.nav_icon).run {
-            setImageResource(if (step != null) R.drawable.ic_turn else if (nav.destination != null) R.drawable.pin else R.drawable.ic_search)
+            setImageResource(if (step != null) R.drawable.ic_turn else if (nav.destination != null || nav.pending != null) R.drawable.pin else R.drawable.ic_search)
             rotation = (step?.next?.angle?.takeIf { !nav.lost } ?: 0).toFloat()
         }
         show(R.id.eta, step != null)
+        val weather = if (car.showWeather) car.weather.now else null
+        show(R.id.weather, step == null && weather != null)
+        if (weather != null) {
+            text(R.id.weather_temp, "${weather.temp}°")
+            text(R.id.weather_text, listOf(weather.sky, if (weather.rain >= 30 && !weather.wet) "Mưa ${weather.rain}%" else "").filter { it.isNotEmpty() }.joinToString("\n"))
+        }
         if (step != null) {
             text(R.id.eta_time, clock.format(Date(System.currentTimeMillis() + (step.remainingSec * 1000).toLong())))
             text(R.id.eta_info, "${Route.formatDuration(step.remainingSec)}\n${Route.formatDistance(step.remaining)}")
@@ -337,7 +343,7 @@ class MainActivity : Activity(), EmbedPlayer.Host {
             if (car.player && NowPlaying.track()?.isLocal == false && PlaybackSettings.isVideo(this)) startActivity(Intent().setClassName(this, "com.nhaceq.app.VideoActivity"))
             else v<View>(R.id.home_media).performClick()
         }
-        click(R.id.home_nav) { open(R.id.page_map) }
+        click(R.id.home_nav) { if (car.nav.pending != null && car.nav.destination == null) map.askResume() else open(R.id.page_map) }
         click(R.id.home_google) { map.openGoogleMaps() }
         click(R.id.assistant) { if (!car.phone.assistant()) toast("Không mở được trợ lý qua Bluetooth") }
         click(R.id.night) {
@@ -573,6 +579,7 @@ class MainActivity : Activity(), EmbedPlayer.Host {
             car.realBars = it
             if (it && !granted(Manifest.permission.RECORD_AUDIO)) requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_BARS)
         }
+        bind(R.id.set_weather, car.showWeather) { car.showWeather = it }
         bind(R.id.set_voice, car.nav.voice) { car.nav.voice = it }
         bind(R.id.set_google_nav, car.nav.useGoogle) { car.nav.useGoogle = it }
         bind(R.id.set_boot, car.autoStart) { car.autoStart = it }

@@ -22,6 +22,10 @@
             <ImageView android:id="@+id/search_go" style="@style/Ico" android:src="@drawable/ic_search" android:contentDescription="Tìm" />
         </LinearLayout>
         <ListView android:id="@+id/results" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:background="@drawable/card" android:divider="@null" android:visibility="gone" />
+        <!-- Chừa cột nút bên phải: khung cuộn nhận hết chạm nằm trên nó -->
+        <HorizontalScrollView android:id="@+id/places" android:layout_width="wrap_content" android:layout_marginRight="66dp" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:scrollbars="none">
+            <LinearLayout android:id="@+id/places_row" android:orientation="horizontal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingBottom="6dp" android:clipToPadding="false" />
+        </HorizontalScrollView>
     </LinearLayout>
 
     <LinearLayout android:id="@+id/trip" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom" android:layout_marginLeft="10dp" android:layout_marginRight="110dp" android:layout_marginBottom="10dp" android:padding="12dp" android:gravity="center_vertical" android:elevation="3dp" android:background="@drawable/card" android:visibility="gone">
@@ -29,6 +33,7 @@
             <TextView android:id="@+id/trip_name" style="@style/T" />
             <TextView android:id="@+id/trip_info" style="@style/T.Dim" android:maxLines="2" />
         </LinearLayout>
+        <TextView android:id="@+id/trip_save" style="@style/Btn" android:text="Lưu" android:layout_marginLeft="8dp" />
         <TextView android:id="@+id/trip_go" style="@style/Btn" android:background="@drawable/btn_go" android:textColor="#FFFFFF" android:text="Dẫn đường" android:layout_marginLeft="8dp" />
         <TextView android:id="@+id/trip_stop" style="@style/Btn" android:text="Huỷ" android:layout_marginLeft="8dp" />
     </LinearLayout>

@@ -73,6 +73,14 @@ thật: đường uốn theo tuyến, vạch kẻ theo tốc độ GPS và nội
   loa. Điện thoại: mặc định MÔ PHỎNG; `Core.realBars` (tắt sẵn) mới gắn `Visualizer` vào session 0, vì session 0 từng bị nghi làm nhạc ù rồi dừng.
 - Cỡ chữ theo `values` và `values-w780dp-h460dp`; xem đủ 1024x600, 800x480 và 1024x600 hdpi, vì cụm đồng hồ dễ che xe ở màn hình nhỏ.
 
+## Nơi đã lưu, đi tiếp, hạ nhạc, thời tiết (24/12/2026)
+
+- `Navigator` giữ trong prefs `nav`: `saved_Nhà`, `saved_Cơ quan`, `pins`, và `trip` (chuyến đang dẫn, xoá khi dừng hoặc tới nơi). Khởi động lại còn `trip`
+  dưới 12 giờ thì `pending` khác null: Trang chính hỏi, bỏ sau 10 phút hoặc khi đã ở sát điểm đến. Hàng nút ở `MapScreen.renderPlaces`.
+- Hạ nhạc lúc đọc chỉ đường bằng `NowPlaying.duck` (âm lượng của trình phát). KHÔNG xin audio focus: đầu xe TS mất focus là dừng nhạc điện thoại.
+- `WeatherWatch`: Open-Meteo, 30 phút một lần hoặc khi đi quá 20 km, vị trí làm tròn 0,1 độ. Nằm cùng chỗ với giờ đến nên đang dẫn đường thì ẩn.
+- Đã cân nhắc và bỏ: nhớ chỗ đỗ xe (đầu xe nằm trong xe nên vô ích), tìm cây xăng quanh đây (dữ liệu OpenStreetMap thiếu), đọc tin nhắn (cần app trên điện thoại).
+
 ## Playlist YouTube báo lỗi
 
 - `GoogleAccount.ApiException` hiện lý do của Google. Đổi client id sang dự án khác thì phải bật YouTube Data API v3 ở dự án đó,

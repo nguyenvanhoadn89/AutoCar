@@ -20,6 +20,10 @@ App tự báo khi có bản mới, hoặc bấm **Cài đặt > Kiểm tra cập
 - **Cột nhạc**: nhạc trong ổ đĩa và nhạc Bluetooth có cột nhảy theo nhạc ở Trang chính và trang Nhạc
 - **Bản đồ**: vị trí xe với biểu tượng ô tô, tìm địa điểm, nhấn giữ để chọn điểm, chỉ đường từng chỗ rẽ, tự tìm lại
   đường khi đi lệch, xoay theo hướng xe, giọng đọc nếu máy có bộ đọc tiếng Việt
+- **Nhà, Cơ quan và nơi đã ghim**: chọn một điểm rồi bấm Lưu, lần sau chạm một lần là chỉ đường; nhấn giữ nút để xoá
+- **Đi tiếp chuyến dở**: tắt máy khi đang dẫn đường, nổ máy lại thì Trang chính hỏi có đi tiếp không
+- **Nhạc nhỏ lại khi đọc chỉ đường** (YouTube và nhạc trong ổ đĩa; nhạc Bluetooth giữ nguyên)
+- **Thời tiết** ở Trang chính: nhiệt độ, trời và khả năng mưa vài giờ tới; tắt được trong Cài đặt
 - **Google Maps**: nút Maps ở Trang chính mở app Google Maps đã cài trên xe, kèm điểm đến nếu đã chọn; hoặc bật "Dẫn đường bằng Google Maps" trong Cài đặt để luôn dùng
 - **Nhạc từ điện thoại**: phát, dừng, chuyển bài, dùng được phím trên vô lăng; hiện tên bài nếu firmware của xe hỗ trợ
 - **Nhạc trong ổ đĩa**: bộ nhớ trong, thẻ nhớ và ổ USB, xếp theo từng thư mục
@@ -56,7 +60,7 @@ không tải được MP3/M4A.
 ## Quyền riêng tư
 
 Từ khoá tìm kiếm, vị trí xe (kể cả khi chưa chọn điểm đến, để hiện tên đường) và điểm đến được gửi tới các máy chủ dữ liệu OpenStreetMap (Nominatim, OSRM) để tìm địa điểm và
-đường đi. Tab YouTube gọi thẳng YouTube và Google, chỉ xin quyền xem playlist. App không có máy chủ riêng và không thu thập gì khác.
+đường đi. Thời tiết lấy từ [Open-Meteo](https://open-meteo.com), chỉ gửi vị trí làm tròn khoảng 10 km. Tab YouTube gọi thẳng YouTube và Google, chỉ xin quyền xem playlist. App không có máy chủ riêng và không thu thập gì khác.
 
 ## Build
 

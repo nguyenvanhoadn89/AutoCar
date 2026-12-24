@@ -74,6 +74,13 @@ public final class NowPlaying {
         return embed != null;
     }
 
+    /** Hạ tiếng nhạc trong lúc đọc chỉ đường. Trình phát nhúng không chỉnh được nên giữ nguyên. */
+    public static void duck(boolean on) {
+        if (player != null) {
+            player.setVolume(on ? 0.25f : 1f);
+        }
+    }
+
     /** {@link PlayerService} gọi khi tạo và khi huỷ (null) trình phát. */
     static void attach(@Nullable Player value) {
         if (player != null) {
