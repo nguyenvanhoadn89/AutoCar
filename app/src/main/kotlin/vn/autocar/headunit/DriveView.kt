@@ -20,8 +20,6 @@ import kotlin.math.hypot
  */
 class DriveView(c: Context, a: AttributeSet?) : View(c, a) {
     private var route: Route? = null
-    private var guided = false
-    private var sides: List<Side> = emptyList()
     private var along = 0.0
     private var speed = 0f
     /** Khoảng cách giữa hai hình; tăng lên để nhường CPU khi có video chạy bên cạnh. */
@@ -55,11 +53,8 @@ class DriveView(c: Context, a: AttributeSet?) : View(c, a) {
     // Android 6 vẽ đường phức tạp bằng GPU qua ảnh trung gian to bằng cả hình: mặt đường vượt khỏi màn hình sẽ bị bỏ, không vẽ.
     init { setLayerType(LAYER_TYPE_SOFTWARE, null) }
 
-    /** [guided]: đang theo tuyến tới điểm đến nên tô dải xanh. [sides]: các đường khác quanh xe, để thấy ngã ba, ngã tư, vòng xuyến. */
-    fun update(route: Route?, along: Double, speed: Float, guided: Boolean = route != null, sides: List<Side> = emptyList()) {
+    fun update(route: Route?, along: Double, speed: Float) {
         travelled = shown(travelled)
-        this.guided = guided
-        this.sides = sides
         this.route = route
         this.along = along
         this.speed = if (speed < 1f) 0f else speed
@@ -102,7 +97,6 @@ class DriveView(c: Context, a: AttributeSet?) : View(c, a) {
     }
 
     override fun onDraw(c: Canvas) {
-        val began = SystemClock.uptimeMillis()
         val w = width.toFloat(); val h = height.toFloat(); val hz = horizon
         c.drawRect(0f, 0f, w, hz, sky)
         c.drawRect(0f, 0f, w, hz, glow)
@@ -112,22 +106,14 @@ class DriveView(c: Context, a: AttributeSet?) : View(c, a) {
 
         val r = route
         val here = shown(along)
-        val view = r?.view(here, POINTS, STEP)
-        val line = view?.line ?: STRAIGHT
-        val phase = if (guided) here else shown(travelled)
-        val others = if (view == null) emptyList() else sides.flatMap { s ->
-            val p = FloatArray(s.points.size * 2)
-            for (i in s.points.indices) view.place(s.points[i], p, i)
-            RoadNet.clip(p, -150f, -1.5f, 150f, RoadNet.SIGHT.toFloat()).map { it to s.half }
-        }
+        val line = r?.ahead(here, POINTS, STEP) ?: STRAIGHT
+        val phase = if (r != null) here else shown(travelled)
         c.save()
         c.clipRect(0f, hz, w, h)
-        // Mỗi lớp vẽ cho mọi con đường rồi mới tới lớp sau: vạch mép tự mở ra ở chỗ các đường gặp nhau
-        for ((inset, paint) in LAYERS) {
-            for ((p, half) in others) strip(c, p, -half + inset, half - inset, paint(this))
-            strip(c, line, -ROAD + inset, ROAD - inset, paint(this))
-        }
-        if (guided) strip(c, line, -1.1f, 1.1f, ribbon)
+        strip(c, line, -ROAD, ROAD, asphalt)
+        strip(c, line, -ROAD + 0.25f, -ROAD + 0.45f, edge)
+        strip(c, line, ROAD - 0.45f, ROAD - 0.25f, edge)
+        if (r != null) strip(c, line, -1.1f, 1.1f, ribbon)
         for (lane in floatArrayOf(-ROAD / 3, ROAD / 3)) dashes(c, line, lane, phase)
         c.restore()
 
@@ -141,8 +127,7 @@ class DriveView(c: Context, a: AttributeSet?) : View(c, a) {
         if (plate.isNotEmpty()) plate(c, w / 2, bottom - ch, cw / 150)
 
         // Khoảng 30 khung/giây là đủ mượt mà vẫn nhẹ cho chip của đầu xe.
-        if (speed > 0 && SystemClock.uptimeMillis() - fixAt < 1_500 && isShown)
-            postInvalidateDelayed(maxOf(frameMs, SystemClock.uptimeMillis() - began)) // giao lộ phức tạp thì vẽ thưa hơn, chừa sức cho nhạc và chỉ đường
+        if (speed > 0 && SystemClock.uptimeMillis() - fixAt < 1_500 && isShown) postInvalidateDelayed(frameMs)
     }
 
     /** Biển dài kiểu Việt Nam, vẽ trùm lên biển trống trong hình xe. [u]: một đơn vị của hình xe (rộng 150). */
@@ -202,8 +187,6 @@ class DriveView(c: Context, a: AttributeSet?) : View(c, a) {
     }
 
     private companion object {
-        /** Lề đường, vạch trắng ở mép, mặt đường: thụt vào bao nhiêu mét và vẽ bằng gì. */
-        val LAYERS = listOf<Pair<Float, (DriveView) -> Paint>>(0f to { it.asphalt }, 0.25f to { it.edge }, 0.45f to { it.asphalt })
         val HILLS = floatArrayOf(0.7f, 1f, 0.55f, 0.85f, 0.6f)
         const val CAMERA = 5f // mét, độ cao máy quay
         const val BACK = 9f // mét, máy quay ở sau xe

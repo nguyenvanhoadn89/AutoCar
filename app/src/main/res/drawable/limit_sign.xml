@@ -1,5 +1,0 @@
-<!-- Vành trắng ngoài cùng để viền đỏ vẫn rõ trên nền đỏ khi quá tốc độ -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item><shape android:shape="oval"><solid android:color="#FFFFFF" /></shape></item>
-    <item android:left="2dp" android:top="2dp" android:right="2dp" android:bottom="2dp"><shape android:shape="oval"><solid android:color="#FFFFFF" /><stroke android:width="6dp" android:color="#DC2626" /></shape></item>
-</layer-list>

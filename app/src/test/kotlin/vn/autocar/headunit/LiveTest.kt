@@ -1,11 +1,15 @@
 package vn.autocar.headunit
 
+import okhttp3.Dns
 import okhttp3.Request
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.File
+import java.net.InetAddress
+import java.net.URL
+import java.net.UnknownHostException
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import javax.net.ssl.SSLContext
@@ -14,7 +18,16 @@ import javax.net.ssl.SSLContext
 class LiveTest {
     private fun http(protocol: String) = ExtendedTrust.only(File("src/main/assets/certs").listFiles()!!.map { f ->
         f.inputStream().use { CertificateFactory.getInstance("X.509").generateCertificate(it) as X509Certificate }
-    }).let { trust -> client(SSLContext.getInstance(protocol).apply { init(null, arrayOf(trust), null) }, trust) }
+    }).let { trust -> client(SSLContext.getInstance(protocol).apply { init(null, arrayOf(trust), null) }, trust).newBuilder().dns(DNS).build() }
+
+    /** DNS của máy phát triển hay không tìm thấy openstreetmap.org: khi đó hỏi Google DNS. Chỉ dùng trong test, app không đặt DNS riêng. */
+    private val DNS = object : Dns {
+        override fun lookup(hostname: String): List<InetAddress> = try { Dns.SYSTEM.lookup(hostname) } catch (e: UnknownHostException) {
+            val reply = URL("https://8.8.8.8/resolve?type=A&name=$hostname").readText()
+            Regex("\"data\":\\s*\"([0-9.]+)\"").findAll(reply).map { InetAddress.getByName(it.groupValues[1]) }.toList()
+                .ifEmpty { throw e }.also { println("DNS của máy không thấy $hostname, đã hỏi Google DNS") }
+        }
+    }
 
     @Before fun onlyWhenAsked() = assumeTrue(System.getProperty("live") == "true")
 
@@ -38,17 +51,6 @@ class LiveTest {
             println("hướng xe $heading, tuyến bắt đầu $start, dài ${r.length.toInt()} m")
             assertTrue(kotlin.math.abs((start - heading + 540).mod(360.0) - 180) < 75)
         }
-    }
-
-    @Test fun speedLimitsInHanoi() {
-        val at = LatLon(21.0200, 105.8414) // đường Lê Duẩn
-        val m = MapService(http("TLSv1.3")).roads(at)
-        val hit = m.at(at, 180f)
-        println("tốc độ: ${m.ways.size} đường, ${hit?.way?.name} ${hit?.limit}")
-        assertTrue(m.ways.count { it.forward != null } > 10); assertNotNull(hit?.limit)
-        val a = m.net.ahead(at, 180f, hit!!.way)!!
-        println("phía trước: ${a.route.length.toInt()} m, ${a.route.points.size} điểm, ${a.sides.size} đường quanh xe, ${m.ways.count { it.round }} vòng xuyến")
-        assertTrue(a.route.length > 200 && a.sides.size > 1)
     }
 
     @Test fun namesRoadsInVietnam() {

@@ -12,7 +12,6 @@
         </LinearLayout>
 
         <LinearLayout android:id="@+id/speed_box" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="bottom|left" android:layout_margin="@dimen/page_pad" android:minWidth="@dimen/speed_width" android:gravity="center_horizontal" android:padding="10dp" android:background="@drawable/cluster" android:orientation="vertical">
-            <TextView android:id="@+id/limit" android:layout_width="@dimen/limit" android:layout_height="@dimen/limit" android:layout_marginBottom="8dp" android:gravity="center" android:background="@drawable/limit_sign" android:textColor="#000000" android:textSize="@dimen/limit_text" android:textStyle="bold" android:fontFamily="sans-serif-condensed" android:includeFontPadding="false" android:contentDescription="Tốc độ tối đa" android:visibility="gone" />
             <TextView android:id="@+id/speed" style="@style/T" android:textColor="#FFFFFF" android:textSize="@dimen/speed" android:textStyle="bold" android:fontFamily="sans-serif-condensed" android:includeFontPadding="false" android:text="--" />
             <TextView style="@style/T" android:textColor="#D9FFFFFF" android:textSize="15sp" android:text="km/h" />
         </LinearLayout>

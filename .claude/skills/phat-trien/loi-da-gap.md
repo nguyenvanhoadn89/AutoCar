@@ -47,18 +47,11 @@ Người dùng báo dẫn đường đã ổn trên xe (23/12/2026, bản 1.3.11
 | Tuyến bắt đầu ở hẻm cách xe 100 m | OSRM `bearings` chọn đường xa chỉ vì đúng hướng | Điểm đầu cách xe quá 60 m thì tìm lại không kèm hướng |
 | Tên đường là cầu đi bộ | Nominatim `zoom=17` | Dùng `zoom=16` |
 
-## Tốc độ và cảnh đường (1.3.12, chờ thử trên xe)
-
-| Hiện tượng | Nguyên nhân | Xử lý |
-|---|---|---|
-| Nhiều đường không có giới hạn tốc độ | OpenStreetMap thiếu `maxspeed`: Đà Nẵng chỉ 17-35% đường lớn | Ước tính theo luật, dấu ≈, không kêu; xem `SKILL.md` |
-| Overpass trả 429 hoặc 504 | Hỏi nhiều lượt cùng lúc | Một lượt mỗi vùng, lỗi thì chờ 30 giây |
-| Overpass trả 400 khi thử bằng PowerShell | PowerShell 5.1 bỏ dấu `"` khi truyền tham số cho chương trình ngoài | Để câu hỏi trong tệp |
-| Vạch mép đường cắt ngang miệng ngã tư | Vẽ xong từng con đường một | Vẽ từng lớp cho mọi con đường |
-
 ## Người dùng đã từ chối, đừng làm lại
 
 - Video nhỏ trong ô ảnh bìa ở Trang chính: muốn xem thì chạm ảnh bìa để mở toàn màn hình.
+- Cảnh báo quá tốc độ và vẽ ngã ba, ngã tư, vòng xuyến ở Trang chính theo dữ liệu OpenStreetMap (Overpass): có ở 1.3.12, người dùng báo
+  không chính xác nên gỡ (24/12/2026). OpenStreetMap ở Việt Nam thiếu `maxspeed` (Đà Nẵng chỉ 17-35% đường lớn). Mã cũ ở commit `e3be135`.
 - Nút Google Maps trong trang Bản đồ (nút Maps ở Trang chính thì giữ).
 
 ## Bài học khi làm việc
@@ -66,7 +59,7 @@ Người dùng báo dẫn đường đã ổn trên xe (23/12/2026, bản 1.3.11
 - `tools/build.ps1` lọc bớt dòng: thấy `e: ` trống hoặc thiếu thông tin thì đọc `%LOCALAPPDATA%\AutoCar-build\build.log`. Các dòng `e: file:///.../kotlin-stdlib...`
   do lint in ra khi mã thoát 0 thì vô hại.
 - Bỏ một view khỏi layout thì tìm id đó trong toàn bộ mã Kotlin: nút Google Maps còn sót một lệnh `vis(...)` nên không biên dịch được.
-- Test có việc chạy nền thì chờ đúng trạng thái (ví dụ `busy`), không `Thread.sleep` cố định: `SpeedTest` từng trượt khi máy bận.
+- Test có việc chạy nền thì chờ đúng trạng thái (ví dụ `busy`), không `Thread.sleep` cố định, nếu không sẽ trượt khi máy bận.
 - `MediaItem` tạo từ `Track` trong test phải `setUri`, nếu không trình phát ném lỗi.
 - `requestPermissions` khi đang chờ hộp xin quyền khác thì có thể trả lời "từ chối" ngay: test cấp sẵn quyền vị trí và danh bạ.
 - Kiểm khoá OAuth mới mà không cần đăng nhập: gọi `device/code`, rồi `token`. Trả `authorization_pending` là khoá đúng, `invalid_client` là sai.
@@ -74,7 +67,7 @@ Người dùng báo dẫn đường đã ổn trên xe (23/12/2026, bản 1.3.11
 - Đừng gắn thêm hiệu ứng hay `Visualizer` vào session 0 theo mặc định (xem mục Nhạc Bluetooth); cột nhạc Bluetooth mặc định là mô phỏng và phải nói rõ điều đó.
 
 - Robolectric KHÔNG bắt `NetworkOnMainThreadException`. Mã xử lý lỗi (`onPlayerError`, `Rescue`) chạy trên luồng giao diện: không mở, không đóng kết nối, không `evictAll` ở đó. Nhánh xử lý lỗi hiếm khi chạy lúc thử nên phải có test riêng.
-- `LiveTest` bản đồ trượt vì `UnknownHostException` thì so với `Resolve-DnsName -Server 8.8.8.8` trước khi nghi mã.
+- DNS của máy này lúc được lúc không với `openstreetmap.org`: `LiveTest` tự hỏi Google DNS khi đó (chỉ trong test). Vẫn `UnknownHostException` thì là mất mạng, không phải lỗi mã.
 - Đừng kết luận nguyên nhân khi chưa đo hoặc chưa có log. Từng nói sai rằng minify làm hỏng YouTube (minify vốn tắt) và rằng Chrome 44 chắc chắn không chạy trình phát nhúng.
 - Hàm mới trong interface không để cài đặt mặc định: `MapSource.road` từng bị quên ở lớp bọc trong `Core`, test vẫn đạt mà trên xe không có gì.
 - Test phát nhạc phải dùng tệp WAV thật (im lặng), không dùng tệp không tồn tại, nếu không lúc đạt lúc trượt.

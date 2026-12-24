@@ -73,18 +73,7 @@ class Route(val points: List<LatLon>, val steps: List<Step>, val durationSec: Do
      * Hình dạng đường quanh xe để vẽ phối cảnh: các cặp (sang phải, về trước) tính bằng mét, mỗi [step] mét một điểm,
      * bắt đầu từ [BEHIND] điểm sau xe. Góc cua được bo tròn; quá hai đầu tuyến thì kéo thẳng ra.
      */
-    fun ahead(along: Double, count: Int, step: Float): FloatArray = view(along, count, step).line
-
-    /** Hệ toạ độ của người lái: gốc ở xe, trục đứng theo hướng đường. [place] đặt một điểm bất kỳ của bản đồ vào đó. */
-    class View(val line: FloatArray, private val origin: LatLon, private val x0: Double, private val y0: Double, private val dx: Double, private val dy: Double) {
-        private val mLon = 111_195.0 * cos(Math.toRadians(origin.lat))
-        fun place(p: LatLon, out: FloatArray, i: Int) {
-            val px = (p.lon - origin.lon) * mLon - x0; val py = (p.lat - origin.lat) * 111_195.0 - y0
-            out[i * 2] = (px * dy - py * dx).toFloat(); out[i * 2 + 1] = (px * dx + py * dy).toFloat()
-        }
-    }
-
-    fun view(along: Double, count: Int, step: Float): View {
+    fun ahead(along: Double, count: Int, step: Float): FloatArray {
         val origin = pointAt(along)
         val mLat = 111_195.0
         val mLon = mLat * cos(Math.toRadians(origin.lat))
@@ -111,7 +100,7 @@ class Route(val points: List<LatLon>, val steps: List<Step>, val durationSec: Do
             val px = sx[i] - sx[BEHIND]; val py = sy[i] - sy[BEHIND]
             out[i * 2] = ((px * dy - py * dx) / len).toFloat(); out[i * 2 + 1] = ((px * dx + py * dy) / len).toFloat()
         }
-        return View(out, origin, sx[BEHIND], sy[BEHIND], dx / len, dy / len)
+        return out
     }
 
     /** (quãng đường dọc tuyến, khoảng cách tới tuyến) */

@@ -20,7 +20,6 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.media.AudioManager
-import android.media.ToneGenerator
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Build
@@ -97,22 +96,9 @@ class Core(val app: Application) {
         override fun route(from: LatLon, to: LatLon, heading: Float?) = service.route(from, to, heading)
         override fun road(at: LatLon, heading: Float?) = service.road(at, heading)
     }, ::changed)
-    val speed = SpeedGuard(Handler(Looper.getMainLooper()), { MapService(http).roads(it) }, ::warnSpeed)
     /** Đo tiếng thật của nhạc Bluetooth cho cột nhạc, xem [SoundLevels]. */
     var realBars: Boolean get() = prefs.getBoolean("real_bars", false); set(v) = prefs.edit().putBoolean("real_bars", v).apply()
-    var speedSound: Boolean get() = prefs.getBoolean("speed_sound", true); set(v) = prefs.edit().putBoolean("speed_sound", v).apply()
     private val listeners = LinkedHashSet<() -> Unit>()
-
-    /** Tiếng bíp trộn vào nhạc, không dừng nhạc. Đang gọi điện thì im. */
-    private fun warnSpeed(limit: Limit) {
-        if (!speedSound || audio.mode != AudioManager.MODE_NORMAL) return
-        attempt("Cảnh báo tốc độ") {
-            val tone = ToneGenerator(AudioManager.STREAM_MUSIC, 90)
-            tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 500)
-            handler.postDelayed({ tone.release() }, 800)
-        }
-        nav.alert("Quá tốc độ, giới hạn ${limit.kmh}")
-    }
 
     /** Biển số vẽ trên hình xe ở Trang chính; chỉ lưu trên đầu xe. Trống thì vẽ biển không chữ. */
     var plate: String get() = prefs.getString("plate", "")!!; set(v) = prefs.edit().putString("plate", v.trim().uppercase()).apply()
@@ -132,7 +118,7 @@ class Core(val app: Application) {
     }
 
     private val gps = object : LocationListener {
-        override fun onLocationChanged(l: Location) { tunnel.onFix(SystemClock.elapsedRealtime(), l.speed); speed.onLocation(l); nav.onLocation(l) }
+        override fun onLocationChanged(l: Location) { tunnel.onFix(SystemClock.elapsedRealtime(), l.speed); nav.onLocation(l) }
         @Deprecated("Deprecated in Java") override fun onStatusChanged(p: String?, s: Int, e: Bundle?) {}
         override fun onProviderEnabled(p: String) {}
         override fun onProviderDisabled(p: String) = tunnel.restart()

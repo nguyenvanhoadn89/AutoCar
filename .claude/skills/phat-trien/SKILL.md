@@ -62,31 +62,16 @@ Có người báo lỗi thì đọc **[loi-da-gap.md](loi-da-gap.md)** trước:
 `Route.ahead()` trả về hình dạng đường quanh xe theo mét (sang phải, về trước), `DriveView` chiếu phối cảnh. Dữ liệu là
 thật: đường uốn theo tuyến, vạch kẻ theo tốc độ GPS và nội suy giữa hai lần báo vị trí. Ngoài tuyến quá 60 m thì vẽ đường thẳng.
 
-## Giới hạn tốc độ (`Speed.kt`, từ 1.3.12)
-
-- `SpeedGuard` tải các đường trong 1 km từ Overpass (`MapService.roads`), lệch về phía trước xe, rồi tự dò đường mỗi giây trên máy.
-- Đo 24/12/2026: Hà Nội 80-85% đường lớn có `maxspeed`, Đà Nẵng 17-35%, cao tốc gần đủ, đường quê gần như không có. Vì vậy
-  `Limit.known=false` là ước tính theo Thông tư 38/2024 (60/50 trong khu đông dân cư, 90/80 bên ngoài): hiện ≈, KHÔNG kêu. Khu đông dân cư
-  chỉ là đoán theo mật độ đường nhà dân. Cao tốc và đường nhánh thiếu dữ liệu thì không hiện.
-- Kêu khi quá từ 3 km/h trong hai lần GPS liền, nhắc lại sau 20 giây; im khi đang gọi điện.
-- `overpass-api.de` trả 429 khi hỏi dồn dập: giữ nhịp một lần mỗi vùng, lỗi thì chờ 30 giây.
-
 ## Giao diện Trang chính (làm lại 24/12/2026)
 
 - Tên đường và chỉ đường là một tấm biển phố Việt Nam: `drawable/plate`, nền xanh, viền trắng, chữ `sans-serif-condensed` đậm. Đang dẫn đường
   thì dòng đầu là số mét, 36sp.
-- `cluster` là cụm đồng hồ tối cả ngày lẫn đêm, chữ trắng. Quá tốc độ có biển thật: `speed_box.isActivated`, cả cụm đỏ; số ước tính chỉ đổi màu chữ.
+- `cluster` là cụm đồng hồ tối cả ngày lẫn đêm, chữ trắng.
 - Cột phải là một mặt phẳng liền, không lồng hộp. Bấm phát/lùi/tiến không mở toàn màn hình; chế độ video thì chạm ảnh bìa mới mở
   (người dùng đã từ chối video nhỏ trong Trang chính, đừng làm lại).
 - Nhạc ổ đĩa và điện thoại hiện cột nhạc (`BarsView`, Trang chính và trang Nhạc). Ổ đĩa: `Spectrum` tính trong `EqAudioProcessor`, trễ theo bộ đệm
   loa. Điện thoại: mặc định MÔ PHỎNG; `Core.realBars` (tắt sẵn) mới gắn `Visualizer` vào session 0, vì session 0 từng bị nghi làm nhạc ù rồi dừng.
 - Cỡ chữ theo `values` và `values-w780dp-h460dp`; xem đủ 1024x600, 800x480 và 1024x600 hdpi, vì cụm đồng hồ dễ che xe ở màn hình nhỏ.
-
-## Giao lộ ở Trang chính (`Roads.kt`, `DriveView`)
-
-- `RoadNet` dùng lại các đường `SpeedGuard` đã tải (không hỏi mạng thêm), nối chúng qua toạ độ trùng nhau. Không dẫn đường thì đoán đi thẳng,
-  vào vòng xuyến ra lối đối diện; đang dẫn đường thì theo tuyến. Chỉ vẽ đường cùng `layer` trong 130 m, tối đa 24 đường.
-- `DriveView` vẽ từng lớp (lề, vạch mép, mặt đường) cho mọi con đường rồi mới sang lớp sau, nhờ vậy vạch mép tự mở ở giao lộ.
 
 ## Playlist YouTube báo lỗi
 

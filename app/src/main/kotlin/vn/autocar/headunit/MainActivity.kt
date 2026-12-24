@@ -266,21 +266,7 @@ class MainActivity : Activity(), EmbedPlayer.Host {
     private fun gpsFresh() = car.nav.location?.let { SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos < 5_000_000_000 } == true
     /** m/s; 0 khi mất GPS hoặc đứng yên (GPS nhiễu vài km/h). */
     private fun currentSpeed() = car.nav.location?.speed?.takeIf { gpsFresh() && it * 3.6 >= 2.5 } ?: 0f
-    private fun speed() {
-        text(R.id.speed, if (gpsFresh()) "${(currentSpeed() * 3.6).roundToInt()}" else "--")
-        val limit = car.speed.limit?.takeIf { gpsFresh() }
-        val over = limit != null && car.speed.over
-        // Biển thật thì cả cụm đổi đỏ; số ước tính có thể sai nên chỉ đổi màu chữ.
-        v<View>(R.id.speed_box).isActivated = over && limit?.known == true
-        v<TextView>(R.id.speed).setTextColor(if (over && limit?.known == false) OVER_GUESS else Color.WHITE)
-        show(R.id.limit, limit != null)
-        if (limit == null) return
-        text(R.id.limit, if (limit.known) "${limit.kmh}" else "≈${limit.kmh}")
-        val look = if (limit.known) R.drawable.limit_sign else R.drawable.limit_guess
-        v<View>(R.id.limit).run { if (tag != look) { tag = look; setBackgroundResource(look) } }
-    }
-
-    private val OVER_GUESS = Color.rgb(0xFF, 0x9A, 0x8F)
+    private fun speed() = text(R.id.speed, if (gpsFresh()) "${(currentSpeed() * 3.6).roundToInt()}" else "--")
 
     private val refresh: () -> Unit = {
         val p = car.phone
@@ -315,10 +301,7 @@ class MainActivity : Activity(), EmbedPlayer.Host {
             text(R.id.eta_info, "${Route.formatDuration(step.remainingSec)}\n${Route.formatDistance(step.remaining)}")
         }
         // Chỉ uốn đường theo tuyến khi xe đang thật sự ở trên tuyến.
-        // Không có tuyến thì theo đường đang chạy trên bản đồ.
-        val on = nav.progress?.takeIf { it.offRoute < 60 }
-        val ahead = car.speed.ahead
-        v<DriveView>(R.id.drive).update(if (on != null) nav.route else ahead?.route, on?.along ?: ahead?.along ?: 0.0, currentSpeed(), on != null, ahead?.sides ?: emptyList())
+        nav.progress?.takeIf { it.offRoute < 60 }.let { on -> v<DriveView>(R.id.drive).update(if (on != null) nav.route else null, on?.along ?: 0.0, currentSpeed()) }
         text(R.id.phone_status, p.name?.let { n -> listOfNotNull(n, p.battery?.let { "pin ${it * 20}%" }, p.signal?.let { "sóng $it/5" }).joinToString(" · ") }
             ?: "Chưa kết nối điện thoại")
         map.render(); renderMic(); renderCall(); renderEq(); renderSettings()
@@ -590,7 +573,6 @@ class MainActivity : Activity(), EmbedPlayer.Host {
             car.realBars = it
             if (it && !granted(Manifest.permission.RECORD_AUDIO)) requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_BARS)
         }
-        bind(R.id.set_speed, car.speedSound) { car.speedSound = it }
         bind(R.id.set_voice, car.nav.voice) { car.nav.voice = it }
         bind(R.id.set_google_nav, car.nav.useGoogle) { car.nav.useGoogle = it }
         bind(R.id.set_boot, car.autoStart) { car.autoStart = it }

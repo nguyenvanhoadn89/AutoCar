@@ -45,8 +45,6 @@
             <Switch android:id="@+id/set_eq" style="@style/Check" android:text="Chỉnh EQ cả nhạc Bluetooth (tắt nếu nhạc bị ù)" />
             <Switch android:id="@+id/set_bars" style="@style/Check" android:text="Cột nhạc nhảy theo tiếng thật khi nghe Bluetooth" />
             <TextView style="@style/T.Dim" android:maxLines="3" android:text="Khi tắt, cột nhạc Bluetooth chỉ nhảy mô phỏng. Hãy tắt nếu nhạc điện thoại bị ù hoặc tự dừng. Nhạc trong ổ đĩa luôn nhảy theo tiếng thật." />
-            <Switch android:id="@+id/set_speed" style="@style/Check" android:text="Kêu khi chạy quá tốc độ" />
-            <TextView style="@style/T.Dim" android:maxLines="3" android:text="Biển viền đỏ: tốc độ có trên bản đồ. Biển xám có dấu ≈: ước tính theo luật, không kêu. Luôn theo biển báo thật trên đường." />
             <Switch android:id="@+id/set_google_nav" style="@style/Check" android:text="Dẫn đường bằng Google Maps" />
             <Switch android:id="@+id/set_voice" style="@style/Check" android:text="Đọc chỉ dẫn đường" />
             <Switch android:id="@+id/set_boot" style="@style/Check" android:text="Tự mở khi nổ máy" />
