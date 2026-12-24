@@ -8,7 +8,7 @@
 |---|---|---|---|
 | Mở app là văng (tới 1.3) | `map.overlays.sortBy`: `CopyOnWriteArrayList` trên Android 6 không sắp xếp được | Thêm, bớt lớp vẽ theo thứ tự, không sắp xếp | Có ảnh màn hình lỗi làm bằng chứng |
 | Xem video toàn màn hình, bấm Back là rớt, không có báo lỗi | Khả năng cao: gỡ khung hình khi bộ giải mã còn chạy, Media3 chuyển nó sang khung hình giả, chip MediaTek đời này lỗi | Tắt hình trước rồi mới gỡ khung hình (`NowPlaying.showVideo`), `SafeVideoRenderer` đóng hẳn bộ giải mã | Đã xác nhận ở 1.3.11; cơ chế chưa có log chứng minh |
-| Chạm bài YouTube nào cũng văng, `NetworkOnMainThreadException` ở `switchIpFamily` (1.3.10, 1.3.11) | Bài phát lỗi nên `Rescue` chạy, nó gọi `evictAll()` trên luồng giao diện; đóng kết nối TLS cũng là gọi mạng | Chỉ đánh dấu, interceptor đóng kết nối ở luồng nền; `ConnectionTest` | Có ảnh màn hình lỗi; bản sửa chờ thử trên xe. Chưa biết vì sao bài phát lỗi lúc đầu |
+| Chạm bài YouTube nào cũng văng, `NetworkOnMainThreadException` ở `switchIpFamily` (1.3.10, 1.3.11) | Bài phát lỗi nên `Rescue` chạy, nó gọi `evictAll()` trên luồng giao diện; đóng kết nối TLS cũng là gọi mạng | Chỉ đánh dấu, interceptor đóng kết nối ở luồng nền; `ConnectionTest` | Có ảnh màn hình lỗi; phát hành ở 1.3.12, chờ thử trên xe. Chưa biết vì sao bài phát lỗi lúc đầu, cần Nhật ký |
 
 Phân biệt: lỗi Java thì `CrashActivity` hiện báo cáo. App biến mất không báo gì thì nghĩ tới tầng chip (video, EQ, EGL) hoặc hết bộ nhớ,
 xem các dòng trước "— app mở lại —" trong Nhật ký (`Diag.keep`).
@@ -19,6 +19,8 @@ xem các dòng trước "— app mở lại —" trong Nhật ký (`Diag.keep`).
 |---|---|---|---|
 | Có danh sách nhưng bấm phát thì quay vòng | Địa chỉ tải theo khúc bị 403 sau 1 MB đầu ở 11/36 lần đo; trước đó app không có giới hạn chờ | Phát bằng HLS, `Rescue` đổi địa chỉ và cách tải, giới hạn 40 giây | Đã xác nhận trên xe (sửa ở 1.3.10, báo ổn 23/12/2026) |
 | "Sign in to confirm you're not a bot" | YouTube chặn theo IP | Thử lại có nghỉ, sau đó mở trình phát chính thức; không tìm cách lách | |
+| Đăng nhập Google được nhưng tải playlist báo lỗi (24/12/2026) | Chưa xác nhận. Nghi dự án Google của client id mới chưa bật YouTube Data API v3, hoặc lúc đăng nhập không đánh dấu ô cho phép xem YouTube. App lại luôn báo "kiểm tra mạng" nên không thấy lý do | `GoogleAccount.ApiException` hiện lý do của Google; bật API trong Google Cloud, đăng nhập lại | 1.3.12, chờ người dùng báo |
+| Đổi client id thì phiên cũ báo lỗi mãi, không mời đăng nhập lại | Google có thể trả `unauthorized_client` (phiên do client id khác cấp), app chỉ xử lý `invalid_grant` | Coi cả hai là đã đăng xuất | Có test, phát hiện khi đọc mã |
 | Video chậm, lag | Chip yếu | 360p H.264 mặc định, `SmoothVideo` tự hạ độ nét | |
 
 ## Nhạc Bluetooth
@@ -45,7 +47,31 @@ Người dùng báo dẫn đường đã ổn trên xe (23/12/2026, bản 1.3.11
 | Tuyến bắt đầu ở hẻm cách xe 100 m | OSRM `bearings` chọn đường xa chỉ vì đúng hướng | Điểm đầu cách xe quá 60 m thì tìm lại không kèm hướng |
 | Tên đường là cầu đi bộ | Nominatim `zoom=17` | Dùng `zoom=16` |
 
+## Tốc độ và cảnh đường (1.3.12, chờ thử trên xe)
+
+| Hiện tượng | Nguyên nhân | Xử lý |
+|---|---|---|
+| Nhiều đường không có giới hạn tốc độ | OpenStreetMap thiếu `maxspeed`: Đà Nẵng chỉ 17-35% đường lớn | Ước tính theo luật, dấu ≈, không kêu; xem `SKILL.md` |
+| Overpass trả 429 hoặc 504 | Hỏi nhiều lượt cùng lúc | Một lượt mỗi vùng, lỗi thì chờ 30 giây |
+| Overpass trả 400 khi thử bằng PowerShell | PowerShell 5.1 bỏ dấu `"` khi truyền tham số cho chương trình ngoài | Để câu hỏi trong tệp |
+| Vạch mép đường cắt ngang miệng ngã tư | Vẽ xong từng con đường một | Vẽ từng lớp cho mọi con đường |
+
+## Người dùng đã từ chối, đừng làm lại
+
+- Video nhỏ trong ô ảnh bìa ở Trang chính: muốn xem thì chạm ảnh bìa để mở toàn màn hình.
+- Nút Google Maps trong trang Bản đồ (nút Maps ở Trang chính thì giữ).
+
 ## Bài học khi làm việc
+
+- `tools/build.ps1` lọc bớt dòng: thấy `e: ` trống hoặc thiếu thông tin thì đọc `%LOCALAPPDATA%\AutoCar-build\build.log`. Các dòng `e: file:///.../kotlin-stdlib...`
+  do lint in ra khi mã thoát 0 thì vô hại.
+- Bỏ một view khỏi layout thì tìm id đó trong toàn bộ mã Kotlin: nút Google Maps còn sót một lệnh `vis(...)` nên không biên dịch được.
+- Test có việc chạy nền thì chờ đúng trạng thái (ví dụ `busy`), không `Thread.sleep` cố định: `SpeedTest` từng trượt khi máy bận.
+- `MediaItem` tạo từ `Track` trong test phải `setUri`, nếu không trình phát ném lỗi.
+- `requestPermissions` khi đang chờ hộp xin quyền khác thì có thể trả lời "từ chối" ngay: test cấp sẵn quyền vị trí và danh bạ.
+- Kiểm khoá OAuth mới mà không cần đăng nhập: gọi `device/code`, rồi `token`. Trả `authorization_pending` là khoá đúng, `invalid_client` là sai.
+  Cách này KHÔNG cho biết YouTube Data API đã bật hay chưa.
+- Đừng gắn thêm hiệu ứng hay `Visualizer` vào session 0 theo mặc định (xem mục Nhạc Bluetooth); cột nhạc Bluetooth mặc định là mô phỏng và phải nói rõ điều đó.
 
 - Robolectric KHÔNG bắt `NetworkOnMainThreadException`. Mã xử lý lỗi (`onPlayerError`, `Rescue`) chạy trên luồng giao diện: không mở, không đóng kết nối, không `evictAll` ở đó. Nhánh xử lý lỗi hiếm khi chạy lúc thử nên phải có test riêng.
 - `LiveTest` bản đồ trượt vì `UnknownHostException` thì so với `Resolve-DnsName -Server 8.8.8.8` trước khi nghi mã.

@@ -105,6 +105,7 @@ tín hiệu "trong hầm": dùng cảm biến ánh sáng, hoặc mất GPS quá 
   đè lên tài nguyên cùng tên của thư viện; id trong `yt_page.xml` cũng vậy vì nằm chung cây view với các trang khác.
 - `YoutubePage` nằm trong Activity thường: tự bọc theme Material, phải dùng `android:src`/`android:tint` chứ không phải
   `app:srcCompat`/`app:tint`. Tạo khi mở tab lần đầu để không làm nặng lúc khởi động.
+- Tên bài và ca sĩ đang phát dùng `SlideText`: dài quá chỗ thì chạy qua chạy lại, không cắt "...". Chỗ hiện tên bài mới cũng dùng nó.
 - Từ khoá đã tìm lưu ở `TrackStore.searches` (50 mục, tìm không cần dấu), hiện khi ô tìm kiếm đang được chọn (`YoutubePage.renderSearches`).
 - `YoutubeModel` sống theo tiến trình để `recreate()` ngày/đêm không tải lại danh sách. Màn hình riêng (đang phát, EQ, cài đặt)
   theo `YoutubePage.setNight`; màn hình video luôn tối.
