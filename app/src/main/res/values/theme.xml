@@ -13,11 +13,9 @@
     <color name="go">#15803D</color>
     <color name="stop">#DC2626</color>
     <color name="press">#22000000</color>
-    <color name="glass">#F7FFFFFF</color>
-    <color name="chip">#F2FFFFFF</color>
+    <color name="plate">#0B57A4</color>
+    <color name="cluster">#E6162029</color>
     <color name="call_bg">#F4F6FA</color>
-    <color name="art_top">#3B82F6</color>
-    <color name="art_bottom">#4F46E5</color>
     <color name="sky_top">#7DB9EE</color>
     <color name="sky_bottom">#EDF6FD</color>
     <color name="hill_far">#C5D9E8</color>

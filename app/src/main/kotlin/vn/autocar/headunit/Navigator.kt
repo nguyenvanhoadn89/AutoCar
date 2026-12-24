@@ -192,5 +192,8 @@ class Navigator(private val context: Context, private val main: Handler, private
         } }
     }
 
+    /** Đọc sau câu chỉ đường đang đọc dở, không cắt ngang. */
+    fun alert(text: String) { if (voiceReady == true) tts?.speak(text, TextToSpeech.QUEUE_ADD, null, "alert") }
+
     private fun speak(text: String) { if (voice && voiceReady == true) tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "nav") }
 }

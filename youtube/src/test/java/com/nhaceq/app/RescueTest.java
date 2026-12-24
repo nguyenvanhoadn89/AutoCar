@@ -77,9 +77,10 @@ public class RescueTest {
         assertEquals(0, reloads);
         wait(10);
         assertEquals(1, reloads);
-        assertFalse("đổi sang tải theo khúc", Rescue.usesHls("a"));
+        assertTrue("lần đầu chỉ đổi IPv4/IPv6", Rescue.usesHls("a"));
         assertTrue(Rescue.isRetrying("a"));
         wait(300);
+        assertFalse("đổi sang tải theo khúc", Rescue.usesHls("a"));
         assertEquals(3, reloads);
         assertEquals(1, stops);
         assertFalse(Rescue.isRetrying("a"));
@@ -106,7 +107,7 @@ public class RescueTest {
         rescue.onIsPlayingChanged(true);
         assertFalse(Rescue.isRetrying("a"));
         assertTrue(rescue.recover("403"));
-        assertTrue("quay lại HLS", Rescue.usesHls("a"));
+        assertFalse("lần hai tải theo khúc", Rescue.usesHls("a"));
         assertTrue(rescue.recover("403"));
         assertFalse(rescue.recover("403"));
         id = "b";

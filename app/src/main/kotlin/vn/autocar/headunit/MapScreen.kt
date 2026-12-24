@@ -77,13 +77,8 @@ class MapScreen(private val a: Activity, private val nav: Navigator) {
         input.setOnEditorActionListener { _, action, _ -> if (action == EditorInfo.IME_ACTION_SEARCH || action == EditorInfo.IME_NULL) { search(); true } else false }
         input.setOnFocusChangeListener { _, focused -> if (focused && input.text.isEmpty()) show(nav.recents()) }
         v<View>(R.id.search_go).setOnClickListener { search() }
-        v<View>(R.id.search_google).setOnClickListener {
-            val q = input.text.toString().trim()
-            if (q.isEmpty()) openGoogleMaps() else google("geo:0,0?q=${Uri.encode(q)}")
-        }
         results.setOnItemClickListener { l, _, i, _ -> choose((l.getItemAtPosition(i) as Row).place) }
         v<View>(R.id.trip_go).setOnClickListener { if (nav.useGoogle && nav.destination != null) { if (openGoogleMaps()) nav.stop() } else if (nav.route == null) nav.findRoute() else { follow = true; nav.startGuiding() } }
-        v<View>(R.id.trip_google).setOnClickListener { openGoogleMaps() }
         v<View>(R.id.trip_stop).setOnClickListener { nav.stop() }
     }
 
@@ -118,7 +113,7 @@ class MapScreen(private val a: Activity, private val nav: Navigator) {
         toast("Đang tìm…")
         nav.search(q) { list ->
             if (list == null) toast("Không tìm được, kiểm tra Internet")
-            else { show(list); if (list.isEmpty()) toast("Không thấy \"$q\". Thử bấm Google Maps") }
+            else { show(list); if (list.isEmpty()) toast("Không thấy \"$q\". Thử gõ tên khác hoặc thêm tên thành phố") }
         }
     }
 
@@ -191,7 +186,6 @@ class MapScreen(private val a: Activity, private val nav: Navigator) {
         vis(R.id.turn, nav.guiding); vis(R.id.search_box, !nav.guiding)
         vis(R.id.trip, (dest != null || nav.message != null) && results.visibility != View.VISIBLE)
         vis(R.id.trip_go, dest != null && !nav.guiding && !nav.busy)
-        vis(R.id.trip_google, dest != null)
         v<TextView>(R.id.trip_go).text = if (route == null && !nav.useGoogle) "Tìm lại" else "Dẫn đường"
         v<TextView>(R.id.trip_stop).text = if (nav.guiding) "Dừng" else if (dest == null) "Đóng" else "Huỷ"
         v<View>(R.id.turn_icon).rotation = (p?.next?.angle?.takeIf { !nav.lost } ?: 0).toFloat()

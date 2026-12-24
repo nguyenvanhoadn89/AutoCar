@@ -3,6 +3,8 @@ package com.nhaceq.app;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.ContextThemeWrapper;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
@@ -59,6 +61,9 @@ public final class YoutubePage implements YoutubeModel.Listener {
     private final DownloadPermission downloads;
     private final PlayerConnection connection;
     private final EditText input;
+    private final LayoutInflater inflater;
+    /** Người dùng đã sửa chữ từ lúc chạm vào ô: lọc từ khoá theo chữ đó, còn không thì hiện hết. */
+    private boolean typed;
     private final ChipGroup filters;
     private final RecyclerView list;
     private final TrackAdapter adapter;
@@ -115,8 +120,7 @@ public final class YoutubePage implements YoutubeModel.Listener {
                 YoutubePage.this.onPlayerChanged();
             }
         });
-        LayoutInflater inflater =
-                LayoutInflater.from(new ContextThemeWrapper(activity, R.style.yt_AppTheme));
+        inflater = LayoutInflater.from(new ContextThemeWrapper(activity, R.style.yt_AppTheme));
         root = inflater.inflate(R.layout.yt_page, container, false);
         container.addView(root);
 
@@ -156,6 +160,29 @@ public final class YoutubePage implements YoutubeModel.Listener {
                 return true;
             }
             return false;
+        });
+        input.setOnFocusChangeListener((v, focused) -> {
+            typed = false;
+            renderSearches();
+        });
+        input.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence text, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence text, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable text) {
+                typed = true;
+                renderSearches();
+            }
+        });
+        onClick(R.id.yt_search_clear, () -> {
+            model.store.clearSearches();
+            renderSearches();
         });
         onClick(R.id.yt_go, this::startSearch);
         onClick(R.id.yt_search, this::openSearch);
@@ -244,11 +271,37 @@ public final class YoutubePage implements YoutubeModel.Listener {
         keyboard().showSoftInput(input, 0);
     }
 
+    /** Từ khoá đã tìm, chỉ hiện khi đang ở trong ô tìm kiếm. */
+    private void renderSearches() {
+        boolean active = model.page == Page.SEARCH && input.hasFocus();
+        List<String> searches = active
+                ? model.store.searches(typed ? input.getText().toString() : "") : new ArrayList<>();
+        setVisible(R.id.yt_searches, !searches.isEmpty());
+        ViewGroup items = root.findViewById(R.id.yt_search_items);
+        items.removeAllViews();
+        for (String search : searches) {
+            View item = inflater.inflate(R.layout.yt_item_search, items, false);
+            item.<TextView>findViewById(R.id.yt_search_text).setText(search);
+            item.setOnClickListener(v -> {
+                input.setText(search);
+                startSearch();
+            });
+            View remove = item.findViewById(R.id.yt_search_remove);
+            remove.setContentDescription(activity.getString(R.string.yt_search_remove, search));
+            remove.setOnClickListener(v -> {
+                model.store.removeSearch(search);
+                renderSearches();
+            });
+            items.addView(item);
+        }
+    }
+
     private void startSearch() {
         String query = input.getText().toString().trim();
         if (query.isEmpty()) {
             return;
         }
+        model.store.addSearch(query);
         hideKeyboard();
         model.loadSearch(query, filters.getCheckedChipId() == R.id.yt_filter_videos
                 ? Youtube.FILTER_VIDEOS : Youtube.FILTER_SONGS);
@@ -342,6 +395,7 @@ public final class YoutubePage implements YoutubeModel.Listener {
         setVisible(R.id.yt_home, home);
         setVisible(R.id.yt_list, !home);
         setVisible(R.id.yt_status, !home);
+        renderSearches();
         if (home) {
             for (Row row : rows) {
                 row.render();
@@ -369,8 +423,8 @@ public final class YoutubePage implements YoutubeModel.Listener {
         status.findViewById(R.id.yt_progress).setVisibility(busy ? View.VISIBLE : View.GONE);
         TextView message = status.findViewById(R.id.yt_message);
         message.setVisibility(busy ? View.GONE : View.VISIBLE);
-        message.setText(failed ? R.string.yt_error_load
-                : signIn ? R.string.yt_playlists_sign_in : emptyText(page));
+        message.setText(failed && feed.reason != null ? feed.reason : activity.getString(failed ? R.string.yt_error_load
+                : signIn ? R.string.yt_playlists_sign_in : emptyText(page)));
         Button action = status.findViewById(R.id.yt_action);
         action.setVisibility(failed || signIn ? View.VISIBLE : View.GONE);
         action.setText(signIn ? R.string.yt_sign_in : R.string.yt_retry);

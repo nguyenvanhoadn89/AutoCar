@@ -19,7 +19,6 @@
     <LinearLayout android:id="@+id/search_box" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_margin="10dp" android:orientation="vertical">
         <LinearLayout android:layout_width="match_parent" android:layout_height="64dp" android:elevation="3dp" android:background="@drawable/card" android:gravity="center_vertical" android:paddingLeft="18dp" android:paddingRight="6dp">
             <EditText android:id="@+id/search_text" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@null" android:textColor="@color/text" android:textColorHint="@color/dim" android:textSize="18sp" android:hint="Tìm địa điểm, địa chỉ" android:inputType="text" android:imeOptions="actionSearch|flagNoExtractUi" />
-            <TextView android:id="@+id/search_google" style="@style/Btn" android:text="Google Maps" android:layout_marginRight="6dp" />
             <ImageView android:id="@+id/search_go" style="@style/Ico" android:src="@drawable/ic_search" android:contentDescription="Tìm" />
         </LinearLayout>
         <ListView android:id="@+id/results" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:background="@drawable/card" android:divider="@null" android:visibility="gone" />
@@ -31,7 +30,6 @@
             <TextView android:id="@+id/trip_info" style="@style/T.Dim" android:maxLines="2" />
         </LinearLayout>
         <TextView android:id="@+id/trip_go" style="@style/Btn" android:background="@drawable/btn_go" android:textColor="#FFFFFF" android:text="Dẫn đường" android:layout_marginLeft="8dp" />
-        <TextView android:id="@+id/trip_google" style="@style/Btn" android:text="Google Maps" android:layout_marginLeft="8dp" />
         <TextView android:id="@+id/trip_stop" style="@style/Btn" android:text="Huỷ" android:layout_marginLeft="8dp" />
     </LinearLayout>
 </FrameLayout>

@@ -88,8 +88,10 @@ final class Rescue implements Player.Listener {
         }
         retrying = current;
         Youtube.forget(current);
-        HttpDownloader.switchIpFamily();
-        if (!PROGRESSIVE.remove(current)) {
+        // Lần lượt đủ bốn cách: đổi IPv4/IPv6, rồi đổi cách tải, rồi đổi lại IPv4/IPv6
+        if (attempts != 2) {
+            HttpDownloader.switchIpFamily();
+        } else if (!PROGRESSIVE.remove(current)) {
             PROGRESSIVE.add(current);
         }
         Diag.note("thử lại lần " + attempts + " bằng " + (usesHls(current) ? "HLS" : "tải theo khúc") + ": " + why);

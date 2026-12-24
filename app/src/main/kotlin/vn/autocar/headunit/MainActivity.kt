@@ -12,6 +12,7 @@ import android.content.res.Configuration
 import android.media.AudioManager
 import android.media.audiofx.AudioEffect
 import android.os.Build
+import android.graphics.Color
 import android.graphics.Rect
 import android.net.Uri
 import android.os.Bundle
@@ -44,6 +45,7 @@ import com.nhaceq.app.ClockCheck
 import com.nhaceq.app.Diag
 import com.nhaceq.app.EmbedPlayer
 import com.nhaceq.app.NowPlaying
+import com.nhaceq.app.PlaybackSettings
 import com.nhaceq.app.SettingsPanel
 import com.nhaceq.app.Track
 import com.nhaceq.app.YoutubePage
@@ -65,6 +67,8 @@ class MainActivity : Activity(), EmbedPlayer.Host {
     private var youtube: YoutubePage? = null
     private var settings: SettingsPanel? = null
     private lateinit var music: MusicScreen
+    private val levels = SoundLevels()
+    private var resumed = false
     private var started = false
     /** Trang cần quay về khi EQ hoặc cài đặt được mở từ phần YouTube. */
     private var returnTo = 0
@@ -144,7 +148,7 @@ class MainActivity : Activity(), EmbedPlayer.Host {
         if (target == R.id.page_youtube) openYoutube()
         if (target == R.id.page_music) music.open()
         if (target == R.id.page_settings) (settings ?: SettingsPanel(this, v(R.id.set_youtube)).also { settings = it }).refresh()
-        placeEmbed()
+        placeEmbed(); renderArt()
         currentFocus?.let { (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(it.windowToken, 0) }
     }
 
@@ -172,6 +176,10 @@ class MainActivity : Activity(), EmbedPlayer.Host {
         clockCheck.start()
     }
 
+    override fun onResume() { super.onResume(); resumed = true; renderArt() }
+
+    override fun onPause() { resumed = false; renderArt(); super.onPause() }
+
     override fun onStop() {
         visible = false
         micTest?.stop()
@@ -192,6 +200,7 @@ class MainActivity : Activity(), EmbedPlayer.Host {
 
     override fun onRequestPermissionsResult(r: Int, p: Array<out String>, g: IntArray) {
         if (r == REQUEST_MIC) { if (granted(Manifest.permission.RECORD_AUDIO)) testMic() else toast("Cần quyền ghi âm để thử mic"); return }
+        if (r == REQUEST_BARS) { if (!granted(Manifest.permission.RECORD_AUDIO)) { v<Switch>(R.id.set_bars).isChecked = false; toast("Android cần quyền ghi âm để đo tiếng nhạc") }; return }
         car.trackLocation(true); youtube?.onRequestPermissionsResult(r, g); music.onPermission(r) }
 
     @Deprecated("Deprecated in Java")
@@ -223,7 +232,6 @@ class MainActivity : Activity(), EmbedPlayer.Host {
         show(R.id.embed, on)
         // Trình phát đã tự hiện tên bài: nhường chỗ cho hình
         for (id in intArrayOf(R.id.home_title, R.id.home_artist)) show(id, embed == null)
-        v<DriveView>(R.id.drive).frameMs = if (on && NowPlaying.isPlaying()) 100 else 33
         val width = resources.getDimensionPixelSize(R.dimen.embed_width)
         val pages = v<View>(R.id.pages)
         val margin = if (on && art == 0) width else 0
@@ -258,7 +266,21 @@ class MainActivity : Activity(), EmbedPlayer.Host {
     private fun gpsFresh() = car.nav.location?.let { SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos < 5_000_000_000 } == true
     /** m/s; 0 khi mất GPS hoặc đứng yên (GPS nhiễu vài km/h). */
     private fun currentSpeed() = car.nav.location?.speed?.takeIf { gpsFresh() && it * 3.6 >= 2.5 } ?: 0f
-    private fun speed() = text(R.id.speed, if (gpsFresh()) "${(currentSpeed() * 3.6).roundToInt()}" else "--")
+    private fun speed() {
+        text(R.id.speed, if (gpsFresh()) "${(currentSpeed() * 3.6).roundToInt()}" else "--")
+        val limit = car.speed.limit?.takeIf { gpsFresh() }
+        val over = limit != null && car.speed.over
+        // Biển thật thì cả cụm đổi đỏ; số ước tính có thể sai nên chỉ đổi màu chữ.
+        v<View>(R.id.speed_box).isActivated = over && limit?.known == true
+        v<TextView>(R.id.speed).setTextColor(if (over && limit?.known == false) OVER_GUESS else Color.WHITE)
+        show(R.id.limit, limit != null)
+        if (limit == null) return
+        text(R.id.limit, if (limit.known) "${limit.kmh}" else "≈${limit.kmh}")
+        val look = if (limit.known) R.drawable.limit_sign else R.drawable.limit_guess
+        v<View>(R.id.limit).run { if (tag != look) { tag = look; setBackgroundResource(look) } }
+    }
+
+    private val OVER_GUESS = Color.rgb(0xFF, 0x9A, 0x8F)
 
     private val refresh: () -> Unit = {
         val p = car.phone
@@ -272,7 +294,7 @@ class MainActivity : Activity(), EmbedPlayer.Host {
         for (id in intArrayOf(R.id.art, R.id.home_art)) showArt(v(id), yt)
         music.onPlayerChanged()
         youtube?.renderPlayButton()
-        placeEmbed()
+        placeEmbed(); renderArt()
         text(R.id.source, if (yt != null) { if (yt.isLocal) "Từ ổ đĩa" else "Từ YouTube" } else p.name?.let { "Từ $it" } ?: "Kết nối Bluetooth với điện thoại để nghe nhạc")
         val icon = if (playing) R.drawable.ic_pause else R.drawable.ic_play
         v<ImageView>(R.id.play).setImageResource(icon); v<ImageView>(R.id.home_play).setImageResource(icon)
@@ -281,7 +303,8 @@ class MainActivity : Activity(), EmbedPlayer.Host {
         val nav = car.nav
         val step = nav.progress?.takeIf { nav.guiding }
         text(R.id.nav_title, step?.let { if (nav.lost) "Đi lệch đường" else Route.formatDistance(it.toNext) } ?: nav.destination?.name ?: nav.road ?: "Đi đâu?")
-        text(R.id.nav_text, nav.instruction ?: if (nav.destination != null) "Chạm để xem đường đi và bắt đầu" else if (nav.road != null) "Đang đi trên đường này · Chạm để chọn điểm đến" else "Chạm để tìm địa điểm")
+        text(R.id.nav_text, nav.instruction ?: if (nav.destination != null) "Chạm để xem đường đi và bắt đầu" else if (nav.road != null) "Chạm để chọn điểm đến" else "Chạm để tìm địa điểm")
+        v<TextView>(R.id.nav_title).textSize = if (step != null) 36f else 26f
         v<ImageView>(R.id.nav_icon).run {
             setImageResource(if (step != null) R.drawable.ic_turn else if (nav.destination != null) R.drawable.pin else R.drawable.ic_search)
             rotation = (step?.next?.angle?.takeIf { !nav.lost } ?: 0).toFloat()
@@ -289,13 +312,28 @@ class MainActivity : Activity(), EmbedPlayer.Host {
         show(R.id.eta, step != null)
         if (step != null) {
             text(R.id.eta_time, clock.format(Date(System.currentTimeMillis() + (step.remainingSec * 1000).toLong())))
-            text(R.id.eta_info, "${Route.formatDistance(step.remaining)} · ${Route.formatDuration(step.remainingSec)}")
+            text(R.id.eta_info, "${Route.formatDuration(step.remainingSec)}\n${Route.formatDistance(step.remaining)}")
         }
         // Chỉ uốn đường theo tuyến khi xe đang thật sự ở trên tuyến.
-        nav.progress?.takeIf { it.offRoute < 60 }.let { on -> v<DriveView>(R.id.drive).update(if (on != null) nav.route else null, on?.along ?: 0.0, currentSpeed()) }
+        // Không có tuyến thì theo đường đang chạy trên bản đồ.
+        val on = nav.progress?.takeIf { it.offRoute < 60 }
+        val ahead = car.speed.ahead
+        v<DriveView>(R.id.drive).update(if (on != null) nav.route else ahead?.route, on?.along ?: ahead?.along ?: 0.0, currentSpeed(), on != null, ahead?.sides ?: emptyList())
         text(R.id.phone_status, p.name?.let { n -> listOfNotNull(n, p.battery?.let { "pin ${it * 20}%" }, p.signal?.let { "sóng $it/5" }).joinToString(" · ") }
             ?: "Chưa kết nối điện thoại")
         map.render(); renderMic(); renderCall(); renderEq(); renderSettings()
+    }
+
+    /** Ô ảnh bìa: YouTube hiện ảnh; nhạc điện thoại và ổ đĩa hiện cột nhạc. */
+    private fun renderArt() {
+        val track = if (car.player) NowPlaying.track() else null
+        val local = track?.isLocal == true
+        val bars = track == null || local
+        val playing = if (track != null) NowPlaying.isPlaying() else car.phone.media?.playing == true
+        v<DriveView>(R.id.drive).frameMs = if (embed != null && NowPlaying.isPlaying()) 100 else 33
+        val moving = bars && playing && resumed && embed == null
+        levels.update(moving && (page == R.id.page_home || page == R.id.page_music), local, car.realBars && granted(Manifest.permission.RECORD_AUDIO))
+        for (id in intArrayOf(R.id.home_bars, R.id.bars)) v<BarsView>(id).run { show(id, bars); source = levels::read; this.playing = moving }
     }
 
     private fun showArt(view: ImageView, track: Track?) {
@@ -311,6 +349,11 @@ class MainActivity : Activity(), EmbedPlayer.Host {
         for (id in intArrayOf(R.id.next, R.id.home_next)) click(id) { car.control(MediaCommand.NEXT) }
         for (id in intArrayOf(R.id.prev, R.id.home_prev)) click(id) { car.control(MediaCommand.PREV) }
         click(R.id.home_media) { open(if (car.player && NowPlaying.track()?.isLocal == false) R.id.page_youtube else R.id.page_music) }
+        // Chế độ video: chạm ảnh bìa là xem toàn màn hình
+        click(R.id.home_art_box) {
+            if (car.player && NowPlaying.track()?.isLocal == false && PlaybackSettings.isVideo(this)) startActivity(Intent().setClassName(this, "com.nhaceq.app.VideoActivity"))
+            else v<View>(R.id.home_media).performClick()
+        }
         click(R.id.home_nav) { open(R.id.page_map) }
         click(R.id.home_google) { map.openGoogleMaps() }
         click(R.id.assistant) { if (!car.phone.assistant()) toast("Không mở được trợ lý qua Bluetooth") }
@@ -543,6 +586,11 @@ class MainActivity : Activity(), EmbedPlayer.Host {
                 override fun afterTextChanged(s: Editable) { car.plate = s.toString(); v<DriveView>(R.id.drive).plate = car.plate }
             })
         }
+        bind(R.id.set_bars, car.realBars) {
+            car.realBars = it
+            if (it && !granted(Manifest.permission.RECORD_AUDIO)) requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_BARS)
+        }
+        bind(R.id.set_speed, car.speedSound) { car.speedSound = it }
         bind(R.id.set_voice, car.nav.voice) { car.nav.voice = it }
         bind(R.id.set_google_nav, car.nav.useGoogle) { car.nav.useGoogle = it }
         bind(R.id.set_boot, car.autoStart) { car.autoStart = it }
@@ -571,6 +619,7 @@ class MainActivity : Activity(), EmbedPlayer.Host {
 
     companion object {
         private const val REQUEST_MIC = 41
+        private const val REQUEST_BARS = 42
         @Volatile var visible = false
         /** Trình phát nhúng đang chạy lúc màn hình được tạo lại để đổi ngày/đêm. */
         private var resumeEmbed = false

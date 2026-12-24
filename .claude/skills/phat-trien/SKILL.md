@@ -18,7 +18,7 @@ Có người báo lỗi thì đọc **[loi-da-gap.md](loi-da-gap.md)** trước:
 - Trang chính hiện **tên đường** khi chưa chọn điểm đến và **biển số** trên hình xe. Biển số chỉ nhập trong Cài đặt: repo công khai nên không ghi biển số thật vào mã, test hay ghi chú.
 - Dẫn đường trong app là mặc định; mục "Dẫn đường bằng Google Maps" mở app Google Maps. Không nhúng vào app vì cần khoá dịch vụ có thẻ thanh toán.
 - Người dùng dùng **4G**: không đặt DNS riêng, phải chịu được mạng chậm và chập chờn.
-- Bản đồ chạy trên đầu xe: vị trí xe với **icon ô tô**, tìm kiếm, chỉ đường. Xe đã cài sẵn Google Maps, luôn có nút chuyển sang đó.
+- Bản đồ chạy trên đầu xe: vị trí xe với **icon ô tô**, tìm kiếm, chỉ đường. Xe đã cài sẵn Google Maps, nút chuyển sang đó chỉ nằm ở Trang chính (người dùng yêu cầu bỏ nút trong trang Bản đồ).
 - Trang chính phải hiện đại, chuyên nghiệp, có hình xe chạy trên tuyến đường.
 - **Ban ngày giao diện sáng, ban đêm giao diện tối.** Tự chuyển lúc **18 giờ** (6 giờ sáng về ban ngày) **hoặc khi xe vào hầm**.
 - App YouTube được đem qua **toàn bộ**, gom vào **một tab**: có nút tìm kiếm; gợi ý, thịnh hành, playlist xếp **hàng ngang**.
@@ -62,6 +62,37 @@ Có người báo lỗi thì đọc **[loi-da-gap.md](loi-da-gap.md)** trước:
 `Route.ahead()` trả về hình dạng đường quanh xe theo mét (sang phải, về trước), `DriveView` chiếu phối cảnh. Dữ liệu là
 thật: đường uốn theo tuyến, vạch kẻ theo tốc độ GPS và nội suy giữa hai lần báo vị trí. Ngoài tuyến quá 60 m thì vẽ đường thẳng.
 
+## Giới hạn tốc độ (`Speed.kt`, từ 1.3.12)
+
+- `SpeedGuard` tải các đường trong 1 km từ Overpass (`MapService.roads`), lệch về phía trước xe, rồi tự dò đường mỗi giây trên máy.
+- Đo 24/12/2026: Hà Nội 80-85% đường lớn có `maxspeed`, Đà Nẵng 17-35%, cao tốc gần đủ, đường quê gần như không có. Vì vậy
+  `Limit.known=false` là ước tính theo Thông tư 38/2024 (60/50 trong khu đông dân cư, 90/80 bên ngoài): hiện ≈, KHÔNG kêu. Khu đông dân cư
+  chỉ là đoán theo mật độ đường nhà dân. Cao tốc và đường nhánh thiếu dữ liệu thì không hiện.
+- Kêu khi quá từ 3 km/h trong hai lần GPS liền, nhắc lại sau 20 giây; im khi đang gọi điện.
+- `overpass-api.de` trả 429 khi hỏi dồn dập: giữ nhịp một lần mỗi vùng, lỗi thì chờ 30 giây.
+
+## Giao diện Trang chính (làm lại 24/12/2026)
+
+- Tên đường và chỉ đường là một tấm biển phố Việt Nam: `drawable/plate`, nền xanh, viền trắng, chữ `sans-serif-condensed` đậm. Đang dẫn đường
+  thì dòng đầu là số mét, 36sp.
+- `cluster` là cụm đồng hồ tối cả ngày lẫn đêm, chữ trắng. Quá tốc độ có biển thật: `speed_box.isActivated`, cả cụm đỏ; số ước tính chỉ đổi màu chữ.
+- Cột phải là một mặt phẳng liền, không lồng hộp. Bấm phát/lùi/tiến không mở toàn màn hình; chế độ video thì chạm ảnh bìa mới mở
+  (người dùng đã từ chối video nhỏ trong Trang chính, đừng làm lại).
+- Nhạc ổ đĩa và điện thoại hiện cột nhạc (`BarsView`, Trang chính và trang Nhạc). Ổ đĩa: `Spectrum` tính trong `EqAudioProcessor`, trễ theo bộ đệm
+  loa. Điện thoại: mặc định MÔ PHỎNG; `Core.realBars` (tắt sẵn) mới gắn `Visualizer` vào session 0, vì session 0 từng bị nghi làm nhạc ù rồi dừng.
+- Cỡ chữ theo `values` và `values-w780dp-h460dp`; xem đủ 1024x600, 800x480 và 1024x600 hdpi, vì cụm đồng hồ dễ che xe ở màn hình nhỏ.
+
+## Giao lộ ở Trang chính (`Roads.kt`, `DriveView`)
+
+- `RoadNet` dùng lại các đường `SpeedGuard` đã tải (không hỏi mạng thêm), nối chúng qua toạ độ trùng nhau. Không dẫn đường thì đoán đi thẳng,
+  vào vòng xuyến ra lối đối diện; đang dẫn đường thì theo tuyến. Chỉ vẽ đường cùng `layer` trong 130 m, tối đa 24 đường.
+- `DriveView` vẽ từng lớp (lề, vạch mép, mặt đường) cho mọi con đường rồi mới sang lớp sau, nhờ vậy vạch mép tự mở ở giao lộ.
+
+## Playlist YouTube báo lỗi
+
+- `GoogleAccount.ApiException` hiện lý do của Google. Đổi client id sang dự án khác thì phải bật YouTube Data API v3 ở dự án đó,
+  và người dùng phải đăng nhập lại, đánh dấu ô cho phép xem YouTube.
+
 ## Ngày, đêm và hầm (`DayNight.kt`)
 
 `MainActivity.attachBaseContext` chọn bộ màu, nhịp mỗi giây gọi `recreate()` khi `Core.night()` đổi. `TunnelDetector` giữ
@@ -74,6 +105,7 @@ tín hiệu "trong hầm": dùng cảm biến ánh sáng, hoặc mất GPS quá 
   đè lên tài nguyên cùng tên của thư viện; id trong `yt_page.xml` cũng vậy vì nằm chung cây view với các trang khác.
 - `YoutubePage` nằm trong Activity thường: tự bọc theme Material, phải dùng `android:src`/`android:tint` chứ không phải
   `app:srcCompat`/`app:tint`. Tạo khi mở tab lần đầu để không làm nặng lúc khởi động.
+- Từ khoá đã tìm lưu ở `TrackStore.searches` (50 mục, tìm không cần dấu), hiện khi ô tìm kiếm đang được chọn (`YoutubePage.renderSearches`).
 - `YoutubeModel` sống theo tiến trình để `recreate()` ngày/đêm không tải lại danh sách. Màn hình riêng (đang phát, EQ, cài đặt)
   theo `YoutubePage.setNight`; màn hình video luôn tối.
 - Cấu hình EQ duy nhất là `EqStore`. Trình phát trong app tự xử lý; `EqEngine` áp cùng cấu hình lên session 0 và tự tắt khi
@@ -124,6 +156,6 @@ Chép `ShotTest.kt` cạnh tệp này vào `app/src/test/kotlin/vn/autocar/headu
 **xoá khỏi dự án** (không commit). Đổi Trang chính thì thay `docs/home.png` và `docs/home-night.png` bằng `shot-day-home-drive.png`, `shot-night-home-drive.png`.
 ## YouTube phát bằng HLS (từ 1.3.10)
 - `YoutubeHls` là đường chính. `YoutubeDataSource` (tải theo khúc) chỉ dự phòng và để tải về: đo 23/12/2026 có 11/36 địa chỉ bị 403 sau 1 MB đầu, HLS 0/122 đoạn lỗi.
-- `Rescue`: lỗi hoặc quay vòng quá 40 giây thì xin địa chỉ mới và đổi cách tải, tối đa 3 lần rồi dừng và báo. `Youtube.patiently`: bị đòi xác nhận robot thì thử lại 4 lần rồi mới mở trình phát nhúng.
+- `Rescue`: lỗi hoặc quay vòng quá 40 giây thì xin địa chỉ mới rồi lần lượt đổi IPv4/IPv6, đổi cách tải, đổi lại IPv4/IPv6, tối đa 3 lần rồi dừng và báo. `Youtube.patiently`: bị đòi xác nhận robot thì thử lại 4 lần rồi mới mở trình phát nhúng.
 - Kiểm tra với YouTube thật: `:youtube:testDebugUnitTest -Plive`. Chạy trước mỗi lần phát hành.
 - Rời video (từ 1.3.11): `PlayerScreen.onPause` tắt hình qua `NowPlaying.showVideo` TRƯỚC khi gỡ khung hình; `SafeVideoRenderer` đóng hẳn bộ giải mã trên Android 6. Đây là cách sửa lỗi rớt app khi bấm Back; người dùng báo đã hoạt động trên xe (23/12/2026). `Diag.keep` giữ nhật ký qua lần sập.

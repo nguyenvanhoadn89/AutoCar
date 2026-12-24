@@ -1,0 +1,5 @@
+<!-- Cụm đồng hồ trên cảnh đường; activated: đang chạy quá tốc độ -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_activated="true"><shape><solid android:color="#DC2626" /><corners android:radius="22dp" /></shape></item>
+    <item><shape><solid android:color="@color/cluster" /><corners android:radius="22dp" /></shape></item>
+</selector>

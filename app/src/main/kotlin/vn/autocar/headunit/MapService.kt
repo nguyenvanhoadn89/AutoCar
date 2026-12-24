@@ -111,6 +111,12 @@ class MapService(private val http: OkHttpClient) : MapSource {
         return name ?: parseAddress(get("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&accept-language=vi&lat=%.6f&lon=%.6f".format(Locale.US, at.lat, at.lon)))
     }
 
+    /** Các đường quanh [center] kèm giới hạn tốc độ (Overpass). */
+    fun roads(center: LatLon): RoadMap {
+        fun ask(host: String) = get("https://$host/api/interpreter".toHttpUrl().newBuilder().addQueryParameter("data", RoadMap.query(center)).build().toString())
+        return RoadMap.parse(center, try { ask("overpass-api.de") } catch (e: IOException) { ask("overpass.private.coffee") })
+    }
+
     private fun get(url: String): String =
         http.newCall(Request.Builder().url(url).header("User-Agent", USER_AGENT).build()).execute().use {
             val body = it.body?.string() ?: ""

@@ -2,12 +2,12 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/page_music" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="@dimen/page_pad" android:baselineAligned="false">
     <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginRight="14dp" android:orientation="vertical" android:padding="@dimen/card_pad" android:background="@drawable/card">
         <TextView android:id="@+id/source" style="@style/T.Dim" />
-        <FrameLayout android:id="@+id/art_box" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="10dp" android:layout_marginBottom="12dp" android:background="@drawable/art">
-            <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:padding="8dp" android:scaleType="centerInside" android:src="@drawable/ic_note" android:importantForAccessibility="no" />
+        <FrameLayout android:id="@+id/art_box" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="10dp" android:layout_marginBottom="12dp" android:background="@drawable/art_empty">
+            <vn.autocar.headunit.BarsView android:id="@+id/bars" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" />
             <ImageView android:id="@+id/art" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop" android:contentDescription="Ảnh bìa" />
         </FrameLayout>
-        <TextView android:id="@+id/title" style="@style/T" android:textSize="@dimen/title" android:fontFamily="sans-serif-medium" />
-        <TextView android:id="@+id/artist" style="@style/T.Dim" android:textSize="16sp" />
+        <com.nhaceq.app.SlideText android:id="@+id/title" style="@style/T" android:textSize="@dimen/title" android:fontFamily="sans-serif-medium" />
+        <com.nhaceq.app.SlideText android:id="@+id/artist" style="@style/T.Dim" android:textSize="16sp" />
         <ProgressBar android:id="@+id/progress" style="?android:attr/progressBarStyleHorizontal" android:progressDrawable="@drawable/bar" android:minHeight="5dp" android:layout_width="match_parent" android:layout_height="5dp" android:layout_marginTop="10dp" android:layout_marginBottom="2dp" />
         <TextView android:id="@+id/time" style="@style/T.Dim" />
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center">

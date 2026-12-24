@@ -3,7 +3,7 @@
     <ImageView android:id="@+id/image" android:layout_width="168dp" android:layout_height="95dp" android:importantForAccessibility="no" />
     <LinearLayout android:layout_width="match_parent" android:layout_height="45dp" android:gravity="center_vertical">
         <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-            <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="@color/yt_title_text" android:textSize="15sp" />
+            <com.nhaceq.app.SlideText android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="@color/yt_title_text" android:textSize="15sp" />
             <TextView android:id="@+id/subtitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="@color/yt_text_secondary" android:textSize="13sp" />
         </LinearLayout>
         <ImageButton android:id="@+id/menu" style="@style/yt_IconButton" android:layout_width="40dp" android:layout_height="45dp" android:layout_marginEnd="-6dp" android:src="@drawable/yt_ic_more" android:tint="@color/yt_text_secondary" android:contentDescription="@string/yt_more" />

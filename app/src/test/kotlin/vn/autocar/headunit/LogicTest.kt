@@ -70,7 +70,9 @@ class LogicTest {
     }
 
     @Test fun crashReportStartsWithRootCause() {
+        com.nhaceq.app.Diag.note("trình phát lỗi 403")
         val lines = Crash.report(RuntimeException("ngoài", IllegalStateException("gốc"))).lines()
+        assertTrue(lines.indexOfFirst { it.endsWith("trình phát lỗi 403") } in 3 until lines.indexOf("java.lang.RuntimeException: ngoài"))
         assertTrue(lines[0].startsWith("AutoCar ")); assertEquals("java.lang.IllegalStateException: gốc", lines[2])
     }
 

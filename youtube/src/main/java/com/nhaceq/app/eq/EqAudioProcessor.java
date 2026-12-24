@@ -11,6 +11,7 @@ import java.nio.ByteBuffer;
 public final class EqAudioProcessor extends BaseAudioProcessor {
     private volatile EqConfig config = EqConfig.flat();
     private EqEngine engine;
+    private final Spectrum spectrum = new Spectrum();
 
     public void setConfig(EqConfig value) {
         config = value;
@@ -27,6 +28,7 @@ public final class EqAudioProcessor extends BaseAudioProcessor {
     @Override
     protected void onFlush() {
         engine = new EqEngine(inputAudioFormat.sampleRate, inputAudioFormat.channelCount);
+        Spectrum.clear(); // tua hoặc đổi bài: bỏ phần tiếng chưa kịp phát
     }
 
     @Override
@@ -58,5 +60,15 @@ public final class EqAudioProcessor extends BaseAudioProcessor {
             }
         }
         output.flip();
+        if (Spectrum.active) {
+            int channels = inputAudioFormat.channelCount;
+            for (int at = 0; at + channels * 2 <= size; at += channels * 2) {
+                float sum = 0;
+                for (int ch = 0; ch < channels; ch++) {
+                    sum += output.getShort(at + ch * 2);
+                }
+                spectrum.add(sum / channels / 32768f, inputAudioFormat.sampleRate);
+            }
+        }
     }
 }

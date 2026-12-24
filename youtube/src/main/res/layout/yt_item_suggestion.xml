@@ -12,7 +12,7 @@
         android:layout_height="79dp"
         android:importantForAccessibility="no" />
 
-    <TextView
+    <com.nhaceq.app.SlideText
         android:id="@+id/title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

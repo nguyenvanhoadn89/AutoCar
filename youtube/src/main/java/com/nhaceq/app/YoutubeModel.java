@@ -36,6 +36,9 @@ final class YoutubeModel {
         private Youtube.Source source;
         boolean loading;
         boolean failed;
+        /** Lý do cụ thể của Google; null thì coi là lỗi mạng. */
+        @Nullable
+        String reason;
         List<Track> tracks = new ArrayList<>();
 
         void clear() {
@@ -221,7 +224,7 @@ final class YoutubeModel {
 
     private static boolean worthQuickRetry(Throwable e) {
         return e instanceof Exception && !(e instanceof ReCaptchaException)
-                && !(e instanceof GoogleAccount.SignedOutException);
+                && !(e instanceof GoogleAccount.SignedOutException) && !(e instanceof GoogleAccount.ApiException);
     }
 
     private void onPage(Feed feed, int id, Youtube.Source source, List<Track> page, boolean first) {
@@ -245,6 +248,7 @@ final class YoutubeModel {
             return;
         }
         android.util.Log.e("YoutubeModel", "Không tải được danh sách", e);
+        Diag.note("không tải được danh sách YouTube", e);
         feed.loading = false;
         if (!first) {
             if (listener != null) {
@@ -254,6 +258,7 @@ final class YoutubeModel {
         }
         if (feed.tracks.isEmpty()) {
             feed.failed = true;
+            feed.reason = e instanceof GoogleAccount.ApiException ? e.getMessage() : null;
             notifyChanged(feed, null);
         }
         if (e instanceof LinkageError || e instanceof GoogleAccount.SignedOutException) {

@@ -109,6 +109,31 @@ public class GoogleAccountTest {
     }
 
     @Test
+    public void explainsWhyGoogleRefused() throws Exception {
+        String[][] cases = {
+                {"{'error':{'code':403,'errors':[{'reason':'accessNotConfigured'}],'details':[{'reason':'SERVICE_DISABLED'}]}}", "YouTube Data API v3"},
+                {"{'error':{'code':403,'errors':[{'reason':'insufficientPermissions'}],'details':[{'reason':'ACCESS_TOKEN_SCOPE_INSUFFICIENT'}]}}", "đánh dấu"},
+                {"{'error':{'code':403,'errors':[{'reason':'quotaExceeded'}]}}", "ngày mai"},
+                {"{'error':{'code':500,'message':'Backend'}}", "Backend"}};
+        signIn();
+        for (String[] each : cases) {
+            reply(403, each[0]);
+            Exception e = assertThrows(GoogleAccount.ApiException.class, () -> account.playlists().nextPage());
+            assertTrue(e.getMessage(), e.getMessage().contains(each[1]));
+            assertTrue("vẫn còn đăng nhập", account.isSignedIn());
+        }
+    }
+
+    @Test
+    public void asksToSignInAgainWhenTheClientIdChanged() throws Exception {
+        signIn();
+        account = open();
+        reply(401, "{'error':'unauthorized_client'}");
+        assertThrows(GoogleAccount.SignedOutException.class, () -> account.playlists().nextPage());
+        assertFalse(account.isSignedIn());
+    }
+
+    @Test
     public void expiredTokenIsRenewedInsteadOfSigningOut() throws Exception {
         signIn();
         reply(401, "{}"); // đầu xe ngủ lâu, mã đã hết hạn

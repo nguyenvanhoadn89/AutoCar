@@ -8,6 +8,7 @@
 |---|---|---|---|
 | Mở app là văng (tới 1.3) | `map.overlays.sortBy`: `CopyOnWriteArrayList` trên Android 6 không sắp xếp được | Thêm, bớt lớp vẽ theo thứ tự, không sắp xếp | Có ảnh màn hình lỗi làm bằng chứng |
 | Xem video toàn màn hình, bấm Back là rớt, không có báo lỗi | Khả năng cao: gỡ khung hình khi bộ giải mã còn chạy, Media3 chuyển nó sang khung hình giả, chip MediaTek đời này lỗi | Tắt hình trước rồi mới gỡ khung hình (`NowPlaying.showVideo`), `SafeVideoRenderer` đóng hẳn bộ giải mã | Đã xác nhận ở 1.3.11; cơ chế chưa có log chứng minh |
+| Chạm bài YouTube nào cũng văng, `NetworkOnMainThreadException` ở `switchIpFamily` (1.3.10, 1.3.11) | Bài phát lỗi nên `Rescue` chạy, nó gọi `evictAll()` trên luồng giao diện; đóng kết nối TLS cũng là gọi mạng | Chỉ đánh dấu, interceptor đóng kết nối ở luồng nền; `ConnectionTest` | Có ảnh màn hình lỗi; bản sửa chờ thử trên xe. Chưa biết vì sao bài phát lỗi lúc đầu |
 
 Phân biệt: lỗi Java thì `CrashActivity` hiện báo cáo. App biến mất không báo gì thì nghĩ tới tầng chip (video, EQ, EGL) hoặc hết bộ nhớ,
 xem các dòng trước "— app mở lại —" trong Nhật ký (`Diag.keep`).
@@ -46,6 +47,8 @@ Người dùng báo dẫn đường đã ổn trên xe (23/12/2026, bản 1.3.11
 
 ## Bài học khi làm việc
 
+- Robolectric KHÔNG bắt `NetworkOnMainThreadException`. Mã xử lý lỗi (`onPlayerError`, `Rescue`) chạy trên luồng giao diện: không mở, không đóng kết nối, không `evictAll` ở đó. Nhánh xử lý lỗi hiếm khi chạy lúc thử nên phải có test riêng.
+- `LiveTest` bản đồ trượt vì `UnknownHostException` thì so với `Resolve-DnsName -Server 8.8.8.8` trước khi nghi mã.
 - Đừng kết luận nguyên nhân khi chưa đo hoặc chưa có log. Từng nói sai rằng minify làm hỏng YouTube (minify vốn tắt) và rằng Chrome 44 chắc chắn không chạy trình phát nhúng.
 - Hàm mới trong interface không để cài đặt mặc định: `MapSource.road` từng bị quên ở lớp bọc trong `Core`, test vẫn đạt mà trên xe không có gì.
 - Test phát nhạc phải dùng tệp WAV thật (im lặng), không dùng tệp không tồn tại, nếu không lúc đạt lúc trượt.

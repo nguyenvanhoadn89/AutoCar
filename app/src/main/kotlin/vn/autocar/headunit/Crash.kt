@@ -29,8 +29,9 @@ object Crash {
     fun install(c: Context) = Thread.setDefaultUncaughtExceptionHandler { _, e ->
         Log.e("AutoCar", "Lỗi không xử lý", e)
         try {
+            val report = report(e)
             Diag.note("app lỗi", e)
-            c.startActivity(Intent(c, CrashActivity::class.java).putExtra(EXTRA, report(e))
+            c.startActivity(Intent(c, CrashActivity::class.java).putExtra(EXTRA, report)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         } finally { Process.killProcess(Process.myPid()); exitProcess(10) }
     }
@@ -38,9 +39,11 @@ object Crash {
     fun report(e: Throwable) = "AutoCar ${BuildConfig.VERSION_NAME} · ${Build.MANUFACTURER} ${Build.MODEL} · ${Build.HARDWARE} · " +
         "${Build.DISPLAY} · Android ${Build.VERSION.RELEASE} (${Build.VERSION.SDK_INT}) · ${Build.SUPPORTED_ABIS.joinToString()}\n\n" +
         // Nguyên nhân gốc lên đầu để chụp một màn hình là đủ.
-        generateSequence(e) { it.cause }.take(10).toList().asReversed().joinToString("\n\n") { x ->
-            "$x\n" + x.stackTrace.take(14).joinToString("\n") { "  $it" }
-        }.take(8_000)
+        generateSequence(e) { it.cause }.take(10).toList().asReversed().mapIndexed { i, x ->
+            "$x\n" + x.stackTrace.take(14).joinToString("\n") { "  $it" } +
+                // Chuyện xảy ra ngay trước đó thường mới là nguyên nhân thật.
+                if (i == 0) Diag.lines().takeLast(6).joinToString("") { "\n· $it" } else ""
+        }.joinToString("\n\n").take(8_000)
 }
 
 /** Chạy ở tiến trình riêng và không dùng theme, layout hay [Core] của app, để vẫn mở được khi chính chúng bị lỗi. */

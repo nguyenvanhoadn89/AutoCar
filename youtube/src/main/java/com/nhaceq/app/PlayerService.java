@@ -7,6 +7,7 @@ import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Handler;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
@@ -19,6 +20,7 @@ import androidx.media3.datasource.FileDataSource;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.Renderer;
+import androidx.media3.exoplayer.analytics.AnalyticsListener;
 import androidx.media3.exoplayer.audio.AudioSink;
 import androidx.media3.exoplayer.audio.DefaultAudioSink;
 import androidx.media3.exoplayer.drm.DrmSessionManagerProvider;
@@ -36,6 +38,7 @@ import androidx.media3.session.MediaSessionService;
 import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListenableFuture;
 import com.nhaceq.app.eq.EqStore;
+import com.nhaceq.app.eq.Spectrum;
 import com.nhaceq.app.yt.Youtube;
 import com.nhaceq.app.yt.YoutubeDataSource;
 import com.nhaceq.app.yt.YoutubeHls;
@@ -118,6 +121,13 @@ public final class PlayerService extends MediaSessionService {
             }
         });
         player.addAnalyticsListener(new SmoothVideo(this, player));
+        player.addAnalyticsListener(new AnalyticsListener() {
+            @Override
+            public void onAudioTrackInitialized(@NonNull EventTime time, @NonNull AudioSink.AudioTrackConfig config) {
+                int frame = Math.max(1, Integer.bitCount(config.channelConfig)) * 2;
+                Spectrum.delayMs = Math.min(1_000, config.bufferSize * 1000L / frame / config.sampleRate);
+            }
+        });
         NowPlaying.attach(player);
         rescue = new Rescue(this, player, this::reloadQueue);
         player.addListener(rescue);

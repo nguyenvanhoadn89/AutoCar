@@ -40,6 +40,17 @@ class LiveTest {
         }
     }
 
+    @Test fun speedLimitsInHanoi() {
+        val at = LatLon(21.0200, 105.8414) // đường Lê Duẩn
+        val m = MapService(http("TLSv1.3")).roads(at)
+        val hit = m.at(at, 180f)
+        println("tốc độ: ${m.ways.size} đường, ${hit?.way?.name} ${hit?.limit}")
+        assertTrue(m.ways.count { it.forward != null } > 10); assertNotNull(hit?.limit)
+        val a = m.net.ahead(at, 180f, hit!!.way)!!
+        println("phía trước: ${a.route.length.toInt()} m, ${a.route.points.size} điểm, ${a.sides.size} đường quanh xe, ${m.ways.count { it.round }} vòng xuyến")
+        assertTrue(a.route.length > 200 && a.sides.size > 1)
+    }
+
     @Test fun namesRoadsInVietnam() {
         val maps = MapService(http("TLSv1.3"))
         val names = listOf(LatLon(16.0680, 108.2230) to null, LatLon(16.0680, 108.2230) to 90f, LatLon(21.0245, 105.8412) to null).map { (at, heading) -> maps.road(at, heading) }

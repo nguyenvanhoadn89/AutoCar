@@ -174,11 +174,13 @@ public final class GoogleAccount {
                 .add("client_id", clientId).add("client_secret", clientSecret)
                 .add("refresh_token", refreshToken).add("grant_type", "refresh_token").build());
         if (reply.code != 200) {
-            if ("invalid_grant".equals(reply.json.optString("error"))) {
+            String error = reply.json.optString("error");
+            // unauthorized_client: phiên cũ do client id khác cấp, app đã đổi client id nên phải đăng nhập lại
+            if (error.equals("invalid_grant") || error.equals("unauthorized_client")) {
                 forget();
                 throw new SignedOutException();
             }
-            throw new IOException("Không làm mới được phiên: " + reply.json.optString("error"));
+            throw new IOException("Không làm mới được phiên: " + error);
         }
         saveAccessToken(reply.json);
         return accessToken;
@@ -235,6 +237,31 @@ public final class GoogleAccount {
         };
     }
 
+    /** Google từ chối yêu cầu; lời báo viết cho người dùng đọc. */
+    public static final class ApiException extends IOException {
+        ApiException(int code, JSONObject json) {
+            super(explain(code, json));
+        }
+
+        private static String explain(int code, JSONObject json) {
+            String all = json.toString();
+            if (all.contains("SERVICE_DISABLED") || all.contains("accessNotConfigured")) {
+                return "Dự án Google của app chưa bật YouTube Data API v3. Bật trong Google Cloud Console, chờ vài phút rồi thử lại.";
+            }
+            if (all.contains("SCOPE_INSUFFICIENT") || all.contains("insufficientPermissions")) {
+                return "Tài khoản chưa cho app xem YouTube. Đăng xuất rồi đăng nhập lại, nhớ đánh dấu vào ô cho phép xem YouTube.";
+            }
+            if (all.contains("quotaExceeded") || all.contains("dailyLimitExceeded")) {
+                return "App đã dùng hết lượt hỏi Google của hôm nay. Thử lại vào ngày mai.";
+            }
+            if (all.contains("youtubeSignupRequired") || all.contains("channelNotFound")) {
+                return "Tài khoản này chưa có kênh YouTube nên không có playlist. Tạo kênh trên youtube.com rồi thử lại.";
+            }
+            JSONObject error = json.optJSONObject("error");
+            return "Google từ chối (mã " + code + ")" + (error == null ? "" : ": " + error.optString("message"));
+        }
+    }
+
     private abstract class ApiSource implements Youtube.Source {
         private final HttpUrl url;
         private String nextToken = "";
@@ -265,9 +292,7 @@ public final class GoogleAccount {
                     throw new SignedOutException();
                 }
                 if (reply.code != 200) {
-                    JSONObject error = reply.json.optJSONObject("error");
-                    throw new IOException("YouTube API " + reply.code + ": "
-                            + (error == null ? "" : error.optString("message")));
+                    throw new ApiException(reply.code, reply.json);
                 }
                 try {
                     parse(reply.json.getJSONArray("items"), tracks);

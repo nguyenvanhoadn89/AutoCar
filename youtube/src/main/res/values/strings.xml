@@ -2,6 +2,8 @@
 <resources>
     <string name="yt_search_hint">Tìm bài hát, ca sĩ…</string>
     <string name="yt_search">Tìm kiếm</string>
+    <string name="yt_search_clear">Xoá tất cả từ khoá đã tìm</string>
+    <string name="yt_search_remove">Xoá từ khoá %s</string>
     <string name="yt_filter_songs">Bài hát</string>
     <string name="yt_filter_videos">Video</string>
     <string name="yt_favorites">Yêu thích</string>
