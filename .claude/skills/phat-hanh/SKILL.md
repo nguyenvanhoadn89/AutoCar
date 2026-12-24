@@ -30,6 +30,10 @@ Chạy bằng PowerShell từ thư mục gốc của dự án.
 
 ## Lưu ý
 
+- Test chưa đạt hết (có lỗi hoặc bị bỏ qua) thì script phải dừng trước `git add`, commit và release. Bản 1.3.13 lần đầu trượt 3 test vì DNS của máy:
+  tìm nguyên nhân, chạy lại cho đạt rồi mới phát hành.
+- Đang build ở nền mà cuối lệnh có `git add -A` thì đừng sửa tệp trong dự án: tính năng mới sẽ lẫn vào bản sắp phát hành.
+
 - Ghi chú phát hành không dùng `**` hay Markdown khác: bản 1.3.12 từng quên điều này.
 - Gọi script bằng đường dẫn đầy đủ (`& "$PWD\tools\check-secrets.ps1"`). `& tools\...` không chạy được trong PowerShell mà `$LASTEXITCODE` vẫn là 0: phải thấy dòng "không có secret" mới coi là đạt.
 - Không đưa lên GitHub hoặc in ra: `keystore.properties`, `oauth.properties`, `*.jks`.

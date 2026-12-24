@@ -47,6 +47,13 @@ Người dùng báo dẫn đường đã ổn trên xe (23/12/2026, bản 1.3.11
 | Tuyến bắt đầu ở hẻm cách xe 100 m | OSRM `bearings` chọn đường xa chỉ vì đúng hướng | Điểm đầu cách xe quá 60 m thì tìm lại không kèm hướng |
 | Tên đường là cầu đi bộ | Nominatim `zoom=17` | Dùng `zoom=16` |
 
+## Giao diện
+
+| Triệu chứng | Nguyên nhân | Xử lý |
+|---|---|---|
+| Hàng nút Nhà, Cơ quan che vùng chạm của nút phóng to trên màn hình nhỏ (thấy trước khi phát hành 1.3.14) | `HorizontalScrollView` rộng hết màn hình nhận mọi chạm trong khung của nó, kể cả chỗ trống; `elevation` của nút con không giúp được | Để rộng `wrap_content` và chừa lề phải 66dp; `TripTest` so hai khung |
+| Lint báo lỗi `Orientation` | `LinearLayout` thêm nút con bằng mã mà không ghi hướng | Luôn ghi `android:orientation` |
+
 ## Người dùng đã từ chối, đừng làm lại
 
 - Video nhỏ trong ô ảnh bìa ở Trang chính: muốn xem thì chạm ảnh bìa để mở toàn màn hình.
@@ -55,6 +62,13 @@ Người dùng báo dẫn đường đã ổn trên xe (23/12/2026, bản 1.3.11
 - Nút Google Maps trong trang Bản đồ (nút Maps ở Trang chính thì giữ).
 
 ## Bài học khi làm việc
+
+- Tính năng lái xe dựa vào dữ liệu OpenStreetMap ở Việt Nam (tốc độ, giao lộ, cây xăng) dễ bị chê là sai. Đo độ phủ dữ liệu ở Đà Nẵng và nói rõ giới hạn
+  TRƯỚC khi làm; cảnh báo tốc độ từng làm xong, phát hành rồi phải gỡ ngay bản sau.
+- Trước khi đề xuất tính năng, nghĩ xem người dùng đang ở đâu lúc cần nó: "nhớ chỗ đỗ xe" vô ích vì đầu xe nằm trong xe.
+- Gỡ một tính năng: `git restore --source=<commit trước đó>` cho tệp chỉ đổi vì nó, gỡ từng chỗ ở tệp dùng chung, rồi tìm tên lớp, id, dimens, drawable còn sót.
+- Màn hình phải xem ảnh ở cả ba cỡ trước khi báo xong; test không thấy được lỗi che nhau nếu không so khung.
+- Dịch vụ mạng mới: kiểm CA của nó có trong `assets/certs` bằng `LiveTest` (chỉ tin CA kèm app), và ghi vào mục Quyền riêng tư của README nơi nhận vị trí.
 
 - `tools/build.ps1` lọc bớt dòng: thấy `e: ` trống hoặc thiếu thông tin thì đọc `%LOCALAPPDATA%\AutoCar-build\build.log`. Các dòng `e: file:///.../kotlin-stdlib...`
   do lint in ra khi mã thoát 0 thì vô hại.
