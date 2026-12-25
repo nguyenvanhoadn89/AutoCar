@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nút nhanh kiểu mới: chỉ viền line bo góc, icon ở giữa (hợp chế độ sáng). -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="@color/press">
+    <item android:id="@android:id/mask">
+        <shape android:shape="rectangle"><solid android:color="#FFFFFF" /><corners android:radius="16dp" /></shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@android:color/transparent" />
+            <stroke android:width="1.5dp" android:color="@color/line" />
+            <corners android:radius="16dp" />
+        </shape>
+    </item>
+</ripple>

@@ -48,6 +48,12 @@ Người dùng báo dẫn đường đã ổn trên xe (23/12/2026, bản 1.3.11
 | Tuyến bắt đầu ở hẻm cách xe 100 m | OSRM `bearings` chọn đường xa chỉ vì đúng hướng | Điểm đầu cách xe quá 60 m thì tìm lại không kèm hướng |
 | Tên đường là cầu đi bộ | Nominatim `zoom=17` | Dùng `zoom=16` |
 
+Giao việc dẫn đường cho Navitel (1.3.16): Cài đặt chọn OpenStreetMap/Navitel/Google Maps; chọn Navitel thì bấm Dẫn đường gửi `google.navigation:ll=<lat>,<lon>` kèm `setPackage("com.navitel")`, nhận điểm đến lỗi thì chỉ mở app (`MapScreen.navigate`). Tài liệu Navitel cũ nên CHƯA chắc bản trên xe nhận lệnh kèm điểm đến.
+
+| Triệu chứng | Nguyên nhân | Xử lý | Trạng thái |
+|---|---|---|---|
+| Chọn Navitel, bấm Dẫn đường — Navitel có tự chạy tới đúng điểm đến không, hay chỉ mở lên trống? | Chưa xác nhận: cú pháp intent của Navitel lấy từ tài liệu cũ | Có dự phòng mở app nếu intent kèm điểm đến bị từ chối | Phát hành 1.3.16, chờ thử trên xe |
+
 ## Giao diện
 
 | Triệu chứng | Nguyên nhân | Xử lý |

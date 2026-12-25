@@ -35,8 +35,16 @@ class Navigator(private val context: Context, private val main: Handler, private
     /** Chưa chọn: cài Navitel thì mặc định Navitel (bản đồ Việt Nam ngoại tuyến), giữ lựa chọn Google Maps cũ nếu có. */
     private val defaultNavApp: NavApp get() = when {
         prefs.getBoolean("google", false) -> NavApp.GOOGLE
-        installed(NavApp.NAVITEL.pkg) -> NavApp.NAVITEL
+        navitelPackage() != null -> NavApp.NAVITEL
         else -> NavApp.IN_APP
+    }
+    /** Tên gói Navitel đã cài: bản chuẩn com.navitel hoặc bản khác tên (gói nào chứa "navitel"); null nếu chưa cài. */
+    fun navitelPackage(): String? {
+        if (installed("com.navitel")) return "com.navitel"
+        return try {
+            context.packageManager.getInstalledPackages(0).map { it.packageName }
+                .firstOrNull { it.contains("navitel", ignoreCase = true) }
+        } catch (e: Exception) { null }
     }
     /** Dẫn đường bằng app ngoài (Google Maps hoặc Navitel) thay cho bản đồ trong app. */
     val external: Boolean get() = navApp != NavApp.IN_APP

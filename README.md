@@ -18,6 +18,7 @@ App tự báo khi có bản mới, hoặc bấm **Cài đặt > Kiểm tra cập
 
 - **Trang chính**: cảnh ô tô chạy trên con đường uốn theo tuyến thật phía trước, tốc độ GPS, chỗ rẽ tiếp theo, giờ đến, nhạc; tên đường đang đi khi chưa chọn điểm đến; biển số trên hình xe nhập trong Cài đặt
 - **Cột nhạc**: nhạc trong ổ đĩa và nhạc Bluetooth có cột nhảy theo nhạc ở Trang chính và trang Nhạc
+- **Bấm Phát khi chưa phát gì** ở Trang chính: chọn nguồn Thẻ nhớ / YouTube / Bluetooth, mở bài nghe gần nhất của nguồn đó (chưa có bài thì mở màn hình nguồn)
 - **Bản đồ**: vị trí xe với biểu tượng ô tô, tìm địa điểm, nhấn giữ để chọn điểm, chỉ đường từng chỗ rẽ, tự tìm lại
   đường khi đi lệch, xoay theo hướng xe, giọng đọc nếu máy có bộ đọc tiếng Việt
 - **Nhà, Cơ quan và nơi đã ghim**: chọn một điểm rồi bấm Lưu, lần sau chạm một lần là chỉ đường; nhấn giữ nút để xoá

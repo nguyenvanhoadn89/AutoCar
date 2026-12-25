@@ -189,10 +189,11 @@ class MapScreen(private val a: Activity, private val nav: Navigator) {
     /** Navitel và Google Maps đều nhận lệnh "google.navigation"; Navitel dùng ll=, Google dùng q=. */
     private fun navigate(app: NavApp): Boolean {
         if (app == NavApp.IN_APP) return false
+        val pkg = if (app == NavApp.NAVITEL) (nav.navitelPackage() ?: return notInstalled(app)) else app.pkg
         val to = nav.destination?.at
         val uri = if (to == null) null else if (app == NavApp.NAVITEL) "google.navigation:ll=${to.lat},${to.lon}" else "google.navigation:q=${to.lat},${to.lon}&mode=d"
-        if (uri != null) try { a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(app.pkg)); return true } catch (e: ActivityNotFoundException) {} // nhận điểm đến không được thì chỉ mở app
-        val open = a.packageManager.getLaunchIntentForPackage(app.pkg) ?: return notInstalled(app)
+        if (uri != null) try { a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(pkg)); return true } catch (e: ActivityNotFoundException) {} // nhận điểm đến không được thì chỉ mở app
+        val open = a.packageManager.getLaunchIntentForPackage(pkg) ?: return notInstalled(app)
         a.startActivity(open)
         return true
     }

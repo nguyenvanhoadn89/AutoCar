@@ -68,6 +68,9 @@ class MusicScreen(private val a: Activity, private val library: MusicLibrary) {
         player?.stop()
     }
 
+    /** Phát một bài bất kỳ (nhạc máy hoặc YouTube) — dùng cho nút chọn nguồn ở Trang chính. */
+    fun playTrack(track: Track) = play(listOf(track), 0)
+
     private fun play(tracks: List<Track>, index: Int) {
         val p = player ?: LocalPlayer(a).also { player = it; if (started) it.start() }
         p.play(tracks, index)

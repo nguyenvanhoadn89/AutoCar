@@ -15,6 +15,7 @@ import android.os.Build
 import android.graphics.Color
 import android.graphics.Rect
 import android.net.Uri
+import android.widget.PopupMenu
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -24,6 +25,8 @@ import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
+import android.view.ViewOutlineProvider
+import android.graphics.Outline
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
@@ -46,6 +49,7 @@ import com.nhaceq.app.ClockCheck
 import com.nhaceq.app.Diag
 import com.nhaceq.app.EmbedPlayer
 import com.nhaceq.app.NowPlaying
+import com.nhaceq.app.TrackStore
 import com.nhaceq.app.PlaybackSettings
 import com.nhaceq.app.SettingsPanel
 import com.nhaceq.app.Track
@@ -117,6 +121,9 @@ class MainActivity : Activity(), EmbedPlayer.Host {
             addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> if (embed != null) placeEmbed() }
         }
         music = MusicScreen(this, car.music)
+        roundCorners(v(R.id.home_nav), 0)    // khung vẽ xe thành thẻ bo 4 góc
+        roundCorners(v(R.id.home_panel), 0)  // thanh thông tin/nhạc thành thẻ bo 4 góc
+        roundCorners(v(R.id.rail), 1)        // thanh nav bo hai góc phải theo thẻ
         tabs.forEach { (tab, page) -> click(tab) { open(page) } }
         setupMedia(); setupPhone(); setupMic(); setupEq(); setupSettings()
         open(savedInstanceState?.getInt("page") ?: R.id.page_home)
@@ -334,10 +341,56 @@ class MainActivity : Activity(), EmbedPlayer.Host {
     }
 
     // --- Nhạc ---
+    /** Bo tròn góc một view. [side]: 0 = cả 4 góc, 1 = chỉ hai góc phải, -1 = chỉ hai góc trái (kéo biên đối diện ra ngoài). */
+    private fun roundCorners(view: View, side: Int) {
+        val r = 20f * resources.displayMetrics.density
+        view.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(v: View, o: Outline) {
+                val e = r.toInt() + 1
+                when {
+                    side > 0 -> o.setRoundRect(-e, 0, v.width, v.height, r)
+                    side < 0 -> o.setRoundRect(0, 0, v.width + e, v.height, r)
+                    else -> o.setRoundRect(0, 0, v.width, v.height, r)
+                }
+            }
+        }
+        view.clipToOutline = true
+    }
+
+    /** Bấm Play ở Trang chính khi chưa phát gì: chọn nguồn, mở bài gần nhất của nguồn (chưa có thì mở màn hình nguồn). */
+    private fun chooseSource() {
+        PopupMenu(this, v<View>(R.id.home_play)).apply {
+            menu.add(0, 0, 0, "Thẻ nhớ").setIcon(R.drawable.ic_src_sdcard)
+            menu.add(0, 1, 1, "YouTube").setIcon(R.drawable.ic_src_youtube)
+            menu.add(0, 2, 2, "Bluetooth").setIcon(R.drawable.ic_src_bluetooth)
+            try {
+                val f = PopupMenu::class.java.getDeclaredField("mPopup"); f.isAccessible = true
+                val helper = f.get(this)
+                helper.javaClass.getMethod("setForceShowIcon", java.lang.Boolean.TYPE).invoke(helper, true)
+            } catch (_: Exception) {}
+            setOnMenuItemClickListener {
+                when (it.itemId) {
+                    0 -> playRecent(local = true)
+                    1 -> playRecent(local = false)
+                    else -> car.control(MediaCommand.PLAY)
+                }
+                true
+            }
+            show()
+        }
+    }
+
+    private fun playRecent(local: Boolean) {
+        val recent = TrackStore.get(this).recent().firstOrNull { it.isLocal == local }
+        if (recent != null) music.playTrack(recent) else open(if (local) R.id.page_music else R.id.page_youtube)
+    }
+
     private fun setupMedia() {
-        for (id in intArrayOf(R.id.play, R.id.home_play)) click(id) { car.control(MediaCommand.TOGGLE) }
+        click(R.id.play) { car.control(MediaCommand.TOGGLE) }
+        click(R.id.home_play) { if (NowPlaying.track() == null && car.phone.media == null) chooseSource() else car.control(MediaCommand.TOGGLE) }
         for (id in intArrayOf(R.id.next, R.id.home_next)) click(id) { car.control(MediaCommand.NEXT) }
         for (id in intArrayOf(R.id.prev, R.id.home_prev)) click(id) { car.control(MediaCommand.PREV) }
+        v<View>(R.id.home_controls).background = CloudControls(this) // viền đám mây ôm ba nút
         click(R.id.home_media) { open(if (car.player && NowPlaying.track()?.isLocal == false) R.id.page_youtube else R.id.page_music) }
         // Chế độ video: chạm ảnh bìa là xem toàn màn hình
         click(R.id.home_art_box) {
@@ -358,9 +411,10 @@ class MainActivity : Activity(), EmbedPlayer.Host {
         }
     }
 
-    private fun renderDayNight() = v<TextView>(R.id.night).run {
-        text = car.dayNight.label
-        setCompoundDrawablesWithIntrinsicBounds(0, car.dayNight.icon, 0, 0)
+    private fun renderDayNight() {
+        v<ImageView>(R.id.night_icon).setImageResource(car.dayNight.icon)
+        v<TextView>(R.id.night_label).text = car.dayNight.label
+        v<View>(R.id.night).contentDescription = car.dayNight.label
     }
 
     private fun syncVolume() { for (id in intArrayOf(R.id.volume, R.id.eq_volume)) v<SeekBar>(id).progress = audio.getStreamVolume(AudioManager.STREAM_MUSIC) }

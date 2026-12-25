@@ -137,12 +137,23 @@ class Android6Test {
     @Test fun handsNavigationToNavitelWithCoordinates() {
         app.core.start()
         val c = Robolectric.buildActivity(MainActivity::class.java).setup(); val a = c.get()
+        shadowOf(a.packageManager).installPackage(android.content.pm.PackageInfo().apply { packageName = "com.navitel" })
         app.core.nav.navApp = NavApp.NAVITEL
         app.core.nav.select(goal); a.open(R.id.page_map); idle()
         a.findViewById<View>(R.id.trip_go).performClick()
         val sent = shadowOf(a).nextStartedActivity
         assertEquals("com.navitel", sent.`package`); assertEquals("google.navigation:ll=21.02,105.0", sent.dataString)
         assertNull("mở app ngoài rồi thì thôi dẫn trong app", app.core.nav.destination)
+        c.pause().stop().destroy()
+    }
+
+    @Test fun playButtonOffersSourcesWhenNothingPlaying() {
+        app.core.start()
+        val c = Robolectric.buildActivity(MainActivity::class.java).setup(); val a = c.get(); idle()
+        a.findViewById<View>(R.id.home_play).performClick(); idle()
+        val popup = org.robolectric.shadows.ShadowPopupMenu.getLatestPopupMenu()
+        assertNotNull("bấm Play khi chưa phát gì thì hiện chọn nguồn", popup)
+        assertEquals("ba nguồn: thẻ nhớ, YouTube, Bluetooth", 3, popup.menu.size())
         c.pause().stop().destroy()
     }
 
@@ -478,12 +489,12 @@ class Android6Test {
         app.core.dayNight = DayNight.DAY
         val c = Robolectric.buildActivity(MainActivity::class.java).setup()
         fun bg() = c.get().getColor(R.color.bg)
-        assertEquals(0xFFF4F6FA.toInt(), bg()); assertEquals("Ban ngày", c.get().text(R.id.night))
+        assertEquals(0xFFF4F6FA.toInt(), bg()); assertEquals("Ban ngày", c.get().findViewById<View>(R.id.night).contentDescription?.toString())
         app.core.dayNight = DayNight.NIGHT
         shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(2)) // nhịp mỗi giây phát hiện và đổi màu
-        assertEquals(0xFF0F1317.toInt(), bg()); assertEquals("Ban đêm", c.get().text(R.id.night))
+        assertEquals(0xFF0F1317.toInt(), bg()); assertEquals("Ban đêm", c.get().findViewById<View>(R.id.night).contentDescription?.toString())
         c.get().findViewById<View>(R.id.night).performClick(); idle()
-        assertEquals(DayNight.AUTO, app.core.dayNight); assertEquals("Tự động", c.get().text(R.id.night))
+        assertEquals(DayNight.AUTO, app.core.dayNight); assertEquals("Tự động", c.get().findViewById<View>(R.id.night).contentDescription?.toString())
         val before = app.core.night()
         c.get().findViewById<View>(R.id.night).performClick(); idle()
         assertEquals(!before, app.core.night())
