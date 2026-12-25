@@ -50,6 +50,7 @@ Vai trò "phía xe" của Bluetooth do hãng đầu xe quyết định. Mục **
 - Đầu xe TS (`com.ts.MainUI`): AutoCar tự báo đầu xe chuyển sang chế độ nhạc Bluetooth để nhạc điện thoại không bị ngắt. Màn hình
   cuộc gọi và Cài đặt có nút **Mic −/+** để chỉnh độ nhạy mic của xe, nút **Thử mic** thu 5 giây rồi phát lại; **Loa −/+** chỉnh riêng âm lượng cuộc gọi (chỉnh trong Cài đặt thì áp dụng từ cuộc gọi tới).
 - Mục này cũng có nhật ký gần nhất của Bluetooth và YouTube, hữu ích khi nhạc tự dừng.
+- Nút **Quét radio** đọc app radio gốc của xe và ghi ra các lệnh nó dùng, để chuẩn bị thêm nghe FM ngay trong app.
 
 Muốn đổi mũi tên trong Google Maps thành ô tô: khi đang dẫn đường, chạm vào mũi tên rồi chọn hình xe.
 

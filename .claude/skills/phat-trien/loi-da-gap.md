@@ -8,6 +8,7 @@
 |---|---|---|---|
 | Mở app là văng (tới 1.3) | `map.overlays.sortBy`: `CopyOnWriteArrayList` trên Android 6 không sắp xếp được | Thêm, bớt lớp vẽ theo thứ tự, không sắp xếp | Có ảnh màn hình lỗi làm bằng chứng |
 | Xem video toàn màn hình, bấm Back là rớt, không có báo lỗi | Khả năng cao: gỡ khung hình khi bộ giải mã còn chạy, Media3 chuyển nó sang khung hình giả, chip MediaTek đời này lỗi | Tắt hình trước rồi mới gỡ khung hình (`NowPlaying.showVideo`), `SafeVideoRenderer` đóng hẳn bộ giải mã | Đã xác nhận ở 1.3.11; cơ chế chưa có log chứng minh |
+| Chạm video từ Home thì văng, `NullPointerException` ở `WebViewContentsClientAdapter.getDefaultVideoPoster` → `Bitmap.getWidth()` (1.3.14, có ảnh màn hình) | Lỗi của WebView Android 5/6: video không ảnh bìa thì khung gọi `getWidth()` trên ảnh rỗng. Hay gặp khi giờ sai hoặc YouTube chặn luồng nên phải mở trình phát nhúng | `EmbedPlayer` phủ `WebChromeClient.getDefaultVideoPoster()` trả ảnh 1x1 (`BLANK_POSTER`); `EmbedTest` | Sửa ở 1.3.15, chờ thử trên xe |
 | Chạm bài YouTube nào cũng văng, `NetworkOnMainThreadException` ở `switchIpFamily` (1.3.10, 1.3.11) | Bài phát lỗi nên `Rescue` chạy, nó gọi `evictAll()` trên luồng giao diện; đóng kết nối TLS cũng là gọi mạng | Chỉ đánh dấu, interceptor đóng kết nối ở luồng nền; `ConnectionTest` | Có ảnh màn hình lỗi; phát hành ở 1.3.12, chờ thử trên xe. Chưa biết vì sao bài phát lỗi lúc đầu, cần Nhật ký |
 
 Phân biệt: lỗi Java thì `CrashActivity` hiện báo cáo. App biến mất không báo gì thì nghĩ tới tầng chip (video, EQ, EGL) hoặc hết bộ nhớ,

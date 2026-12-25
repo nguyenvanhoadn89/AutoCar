@@ -56,7 +56,10 @@
             <!-- MainActivity thêm SettingsPanel vào đây khi mở trang lần đầu -->
         </LinearLayout>
         <LinearLayout style="@style/SettingsCard">
-            <TextView style="@style/Heading" android:text="Kiểm tra đầu xe" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                <TextView style="@style/Heading" android:layout_width="0dp" android:layout_weight="1" android:text="Kiểm tra đầu xe" />
+                <TextView android:id="@+id/set_radio_scan" style="@style/Btn" android:text="Quét radio" />
+            </LinearLayout>
             <TextView android:id="@+id/set_diag" style="@style/T.Dim" android:maxLines="30" android:lineSpacingExtra="5dp" android:layout_marginTop="8dp" />
         </LinearLayout>
     </LinearLayout>

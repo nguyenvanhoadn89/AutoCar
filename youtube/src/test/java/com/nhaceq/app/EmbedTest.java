@@ -108,6 +108,17 @@ public class EmbedTest {
         assertTrue(screen.get().isFinishing());
     }
 
+    /** Lỗi đã biết của WebView Android 5/6: phát video không ảnh bìa thì nó gọi getWidth() trên ảnh rỗng và văng app. */
+    @Test
+    public void givesTheVideoAPosterSoWebViewDoesNotCrash() throws Exception {
+        ActivityController<EmbedActivity> screen = Robolectric.buildActivity(EmbedActivity.class).setup();
+        EmbedPlayer a = screen.get().player;
+        waitFor(() -> ReflectionHelpers.getField(a, "controller") != null);
+        WebView web = (WebView) screen.get().<ViewGroup>findViewById(R.id.yt_embed).getChildAt(0);
+        android.graphics.Bitmap poster = shadowOf(web).getWebChromeClient().getDefaultVideoPoster();
+        assertTrue("phải có ảnh bìa, nếu không WebView văng", poster != null && poster.getWidth() > 0);
+    }
+
     /** Trang mở được nhưng bài không chạy: phải đóng lại và báo, không quay vòng mãi. */
     @Test
     public void officialPlayerThatNeverStartsIsClosed() throws Exception {

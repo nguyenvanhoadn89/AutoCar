@@ -2,6 +2,7 @@ package com.nhaceq.app;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.graphics.Bitmap;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.ViewGroup;
@@ -31,6 +32,9 @@ import java.util.Locale;
  */
 @OptIn(markerClass = UnstableApi.class)
 public final class EmbedPlayer implements NowPlaying.Embed {
+    /** Ảnh bìa video mặc định, 1x1, để tránh lỗi getWidth() trên ảnh rỗng của WebView Android 5/6. */
+    static final Bitmap BLANK_POSTER = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+
     /** Màn hình tự có chỗ đặt trình phát nhúng nên không cần mở {@link EmbedActivity}. */
     public interface Host {
         void openEmbed();
@@ -108,6 +112,13 @@ public final class EmbedPlayer implements NowPlaying.Embed {
         Diag.note("YouTube chặn lấy luồng, mở trình phát chính thức; WebView "
                 + settings.getUserAgentString().replaceFirst(".*(Chrome/[\\d.]+).*", "$1"));
         web.setWebChromeClient(new WebChromeClient() {
+            // Android 5/6: video không có ảnh bìa thì khung WebView gọi getWidth() trên ảnh rỗng rồi văng cả app.
+            // Trả một ảnh 1x1 để nó không bao giờ rỗng. Đây là lỗi của WebView, không phải của trình phát.
+            @Override
+            public Bitmap getDefaultVideoPoster() {
+                return BLANK_POSTER;
+            }
+
             @Override
             public boolean onConsoleMessage(ConsoleMessage message) {
                 if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {

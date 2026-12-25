@@ -563,6 +563,13 @@ class MainActivity : Activity(), EmbedPlayer.Host {
         }
         renderUpdate()
         click(R.id.set_visible) { go(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE) }
+        click(R.id.set_radio_scan) {
+            toast("Đang quét app radio của xe…")
+            Thread {
+                val lines = RadioScan.report(this)
+                runOnUiThread { lines.forEach { Diag.note(it) }; renderSettings() }
+            }.start()
+        }
         fun bind(id: Int, value: Boolean, set: (Boolean) -> Unit) = v<Switch>(id).run { isChecked = value; setOnCheckedChangeListener { _, on -> set(on) } }
         bind(R.id.set_mic, car.phoneMic) { car.phoneMic = it }
         bind(R.id.set_eq, car.systemEq) { car.systemEq = it; renderEq() }
