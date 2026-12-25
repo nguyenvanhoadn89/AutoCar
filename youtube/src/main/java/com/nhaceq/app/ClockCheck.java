@@ -55,29 +55,36 @@ public final class ClockCheck {
         checking = true;
         main.removeCallbacks(retry);
         new Thread(() -> {
+            long wrong = System.currentTimeMillis();
+            long right;
             try {
-                long wrong = System.currentTimeMillis();
-                long difference = Math.abs(NetworkTime.sync() - wrong);
-                boolean fixed = difference >= FIX_MS && SystemClockFixer.fixWithRoot();
-                main.post(() -> {
-                    checking = false;
-                    if (fixed) {
-                        Toast.makeText(activity, activity.getString(R.string.yt_clock_fixed,
-                                format(NetworkTime.now())), Toast.LENGTH_LONG).show();
-                    } else if (difference >= WARN_MS) {
-                        showDialog(wrong);
-                    }
-                });
+                right = NetworkTime.sync();
             } catch (IOException | RuntimeException e) {
+                // Mạng chặn NTP hoặc chưa kết nối: dùng giờ vệ tinh GPS nếu đã bắt được sóng
                 android.util.Log.w("ClockCheck", "Không lấy được giờ mạng", e);
+                right = NetworkTime.known();
+            }
+            if (right <= 0) {
                 main.post(() -> {
                     checking = false;
                     if (started) {
-                        // Vừa nổ máy thì mạng thường chưa kịp kết nối
+                        // Vừa nổ máy thì mạng và GPS thường chưa kịp sẵn sàng
                         main.postDelayed(retry, RETRY_MS);
                     }
                 });
+                return;
             }
+            long difference = Math.abs(right - wrong);
+            boolean fixed = difference >= FIX_MS && SystemClockFixer.fixWithRoot();
+            main.post(() -> {
+                checking = false;
+                if (fixed) {
+                    Toast.makeText(activity, activity.getString(R.string.yt_clock_fixed,
+                            format(NetworkTime.now())), Toast.LENGTH_LONG).show();
+                } else if (difference >= WARN_MS) {
+                    showDialog(wrong);
+                }
+            });
         }, "clock").start();
     }
 

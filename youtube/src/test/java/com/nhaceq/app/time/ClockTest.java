@@ -160,4 +160,31 @@ public class ClockTest {
         assertThrows(javax.net.ssl.SSLException.class, () -> client.newCall(
                 new Request.Builder().url("https://expired.badssl.com/").build()).execute());
     }
+
+    /** Giờ vệ tinh GPS được nhận làm giờ chuẩn khi mạng không lấy được NTP. */
+    @Test
+    public void gpsTimeBecomesKnownTime() throws Exception {
+        setSynced(false);
+        assertEquals("chưa có nguồn nào", -1, NetworkTime.known());
+        long gps = System.currentTimeMillis() + DAY; // chắc chắn sau ngày build
+        NetworkTime.feed(gps);
+        assertEquals(gps, NetworkTime.known(), 2000);
+        assertEquals(gps, NetworkTime.now(), 2000);
+        setSynced(false);
+    }
+
+    /** Giờ vô lý (trước ngày build) bị bỏ qua, không làm hỏng giờ chuẩn. */
+    @Test
+    public void absurdGpsTimeIgnored() throws Exception {
+        setSynced(false);
+        NetworkTime.feed(1000L); // 1970, vô lý
+        assertEquals("vẫn chưa có nguồn hợp lệ", -1, NetworkTime.known());
+        setSynced(false);
+    }
+
+    private static void setSynced(boolean value) throws Exception {
+        java.lang.reflect.Field f = NetworkTime.class.getDeclaredField("synced");
+        f.setAccessible(true);
+        f.setBoolean(null, value);
+    }
 }

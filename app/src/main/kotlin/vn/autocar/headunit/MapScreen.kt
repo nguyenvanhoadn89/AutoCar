@@ -81,7 +81,7 @@ class MapScreen(private val a: Activity, private val nav: Navigator) {
         input.setOnFocusChangeListener { _, focused -> if (focused && input.text.isEmpty()) show(nav.recents()) }
         v<View>(R.id.search_go).setOnClickListener { search() }
         results.setOnItemClickListener { l, _, i, _ -> choose((l.getItemAtPosition(i) as Row).place) }
-        v<View>(R.id.trip_go).setOnClickListener { if (nav.useGoogle && nav.destination != null) { if (openGoogleMaps()) nav.stop() } else if (nav.route == null) nav.findRoute() else { follow = true; nav.startGuiding() } }
+        v<View>(R.id.trip_go).setOnClickListener { if (nav.external && nav.destination != null) { if (openExternalNav()) nav.stop() } else if (nav.route == null) nav.findRoute() else { follow = true; nav.startGuiding() } }
         v<View>(R.id.trip_stop).setOnClickListener { nav.stop() }
         v<View>(R.id.trip_save).setOnClickListener { nav.destination?.let(::save) }
     }
@@ -180,18 +180,24 @@ class MapScreen(private val a: Activity, private val nav: Navigator) {
         return open
     }
 
-    /** Mở Google Maps, dẫn đường luôn nếu đã chọn điểm đến. false nếu đầu xe chưa cài. */
-    fun openGoogleMaps(): Boolean {
+    /** Mở Google Maps, dẫn đường luôn nếu đã chọn điểm đến. false nếu đầu xe chưa cài. Nút Maps ở Trang chính luôn gọi hàm này. */
+    fun openGoogleMaps(): Boolean = navigate(NavApp.GOOGLE)
+
+    /** Giao việc dẫn đường cho app ngoài đang chọn (Google Maps hoặc Navitel). */
+    fun openExternalNav(): Boolean = navigate(nav.navApp)
+
+    /** Navitel và Google Maps đều nhận lệnh "google.navigation"; Navitel dùng ll=, Google dùng q=. */
+    private fun navigate(app: NavApp): Boolean {
+        if (app == NavApp.IN_APP) return false
         val to = nav.destination?.at
-        if (to != null) return google("google.navigation:q=${to.lat},${to.lon}&mode=d")
-        val app = a.packageManager.getLaunchIntentForPackage(GOOGLE_MAPS) ?: return noGoogleMaps()
-        a.startActivity(app)
+        val uri = if (to == null) null else if (app == NavApp.NAVITEL) "google.navigation:ll=${to.lat},${to.lon}" else "google.navigation:q=${to.lat},${to.lon}&mode=d"
+        if (uri != null) try { a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(app.pkg)); return true } catch (e: ActivityNotFoundException) {} // nhận điểm đến không được thì chỉ mở app
+        val open = a.packageManager.getLaunchIntentForPackage(app.pkg) ?: return notInstalled(app)
+        a.startActivity(open)
         return true
     }
 
-    private fun google(uri: String) =
-        try { a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(GOOGLE_MAPS)); true } catch (e: ActivityNotFoundException) { noGoogleMaps() }
-    private fun noGoogleMaps(): Boolean { toast("Đầu xe chưa cài Google Maps"); return false }
+    private fun notInstalled(app: NavApp): Boolean { toast(if (app == NavApp.NAVITEL) "Đầu xe chưa cài Navitel" else "Đầu xe chưa cài Google Maps"); return false }
     private fun toast(s: String) = Toast.makeText(a, s, Toast.LENGTH_SHORT).show()
 
     fun setNight(on: Boolean) { map.overlayManager.tilesOverlay.run {
@@ -240,7 +246,7 @@ class MapScreen(private val a: Activity, private val nav: Navigator) {
         vis(R.id.trip_save, dest != null && !nav.guiding)
         vis(R.id.places, dest == null && results.visibility != View.VISIBLE)
         renderPlaces()
-        v<TextView>(R.id.trip_go).text = if (route == null && !nav.useGoogle) "Tìm lại" else "Dẫn đường"
+        v<TextView>(R.id.trip_go).text = if (route == null && !nav.external) "Tìm lại" else "Dẫn đường"
         v<TextView>(R.id.trip_stop).text = if (nav.guiding) "Dừng" else if (dest == null) "Đóng" else "Huỷ"
         v<View>(R.id.turn_icon).rotation = (p?.next?.angle?.takeIf { !nav.lost } ?: 0).toFloat()
         v<TextView>(R.id.turn_distance).text = p?.takeIf { !nav.lost }?.let { Route.formatDistance(it.toNext) } ?: ""
@@ -257,8 +263,6 @@ class MapScreen(private val a: Activity, private val nav: Navigator) {
     }
 
     companion object {
-        private const val GOOGLE_MAPS = "com.google.android.apps.maps"
-
         /** Phải gọi trước khi tạo MapView. */
         fun configure(c: Context) = Configuration.getInstance().run {
             userAgentValue = MapService.USER_AGENT

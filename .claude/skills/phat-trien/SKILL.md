@@ -81,6 +81,19 @@ thật: đường uốn theo tuyến, vạch kẻ theo tốc độ GPS và nội
 - `WeatherWatch`: Open-Meteo, 30 phút một lần hoặc khi đi quá 20 km, vị trí làm tròn 0,1 độ. Nằm cùng chỗ với giờ đến nên đang dẫn đường thì ẩn.
 - Đã cân nhắc và bỏ: nhớ chỗ đỗ xe (đầu xe nằm trong xe nên vô ích), tìm cây xăng quanh đây (dữ liệu OpenStreetMap thiếu), đọc tin nhắn (cần app trên điện thoại).
 
+## Giờ GPS, đồng hồ sai và YouTube
+
+- `NetworkTime.feed(utcMillis)` nạp giờ UTC từ vệ tinh; `Core.gps.onLocationChanged` gọi nó mỗi lần bắt sóng (chỉ `GPS_PROVIDER` nên giờ là giờ vệ tinh thật, không phải giờ máy). `NetworkTime.known()` trả giờ chuẩn đã có (mạng hoặc GPS) hoặc -1.
+- Nhờ đó `ClockTrustManager` (dùng `NetworkTime::require`) kiểm được chứng chỉ TLS cả khi mạng chặn NTP → **tải YouTube chạy dù đồng hồ máy sai, không cần root**. Cả hai đường phát (`YoutubeHls`, `YoutubeDataSource`) đều qua `HttpDownloader.CLIENT` nên đều được lợi.
+- `Core.trueTimeMillis()` = `NetworkTime.known()` nếu có, không thì giờ máy. `MainActivity` hiện đồng hồ/ETA và `night()` dùng giờ này.
+- `ClockCheck` mạng hỏng thì lấy `NetworkTime.known()` (GPS) rồi mới chỉnh đồng hồ bằng root. Ghi giờ vào đồng hồ hệ thống vẫn cần root (Android cấm app thường đổi giờ) — nhưng để YouTube chạy thì không cần.
+
+## Ứng dụng dẫn đường (`NavApp`)
+
+- `Navigator.navApp` = IN_APP / GOOGLE / NAVITEL (prefs `nav_app`). Cài Navitel thì mặc định Navitel; giữ lựa chọn `google` cũ nếu người dùng từng bật.
+- `MapScreen.navigate` giao điểm đến cho app ngoài: Google `google.navigation:q=lat,lon&mode=d`, Navitel `google.navigation:ll=lat,lon`, cùng gói `com.navitel`/Google. Nhận điểm đến lỗi thì chỉ mở app.
+- Navitel tự cảnh báo tốc độ và chạy ngoại tuyến, nên không cần dựng lại cảnh báo tốc độ trong app (đã gỡ vì dữ liệu OSM thiếu). Nút Maps ở Trang chính luôn là Google Maps.
+
 ## Playlist YouTube báo lỗi
 
 - `GoogleAccount.ApiException` hiện lý do của Google. Đổi client id sang dự án khác thì phải bật YouTube Data API v3 ở dự án đó,

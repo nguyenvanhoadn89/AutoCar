@@ -71,6 +71,24 @@ public final class NetworkTime {
                 : System.currentTimeMillis();
     }
 
+    /**
+     * Nạp giờ UTC từ một nguồn đáng tin ngoài mạng — vệ tinh GPS. Nhờ vậy ClockTrustManager vẫn kiểm
+     * tra được chứng chỉ (phát YouTube) và việc chỉnh đồng hồ vẫn chạy ngay cả khi mạng chặn NTP.
+     */
+    public static synchronized void feed(long utcMillis) {
+        if (utcMillis < BuildConfig.BUILD_DAY) {
+            return; // giờ vô lý, bỏ qua
+        }
+        timeAtSync = utcMillis;
+        elapsedAtSync = SystemClock.elapsedRealtime();
+        synced = true;
+    }
+
+    /** Giờ chuẩn đã có sẵn (mạng hoặc GPS); -1 nếu chưa lấy được từ đâu cả. */
+    public static synchronized long known() {
+        return synced ? now() : -1;
+    }
+
     /** Giờ mạng, tự lấy nếu chưa có. */
     public static synchronized long require() throws IOException {
         if (!synced) {

@@ -31,6 +31,7 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import com.nhaceq.app.NowPlaying
 import com.nhaceq.app.Diag
+import com.nhaceq.app.time.NetworkTime
 import com.nhaceq.app.YoutubePage
 import java.util.Calendar
 
@@ -112,7 +113,9 @@ class Core(val app: Application) {
         set(v) = prefs.edit().putInt("day_night", v.ordinal).apply()
     private val tunnel = TunnelDetector()
     /** Đang cần giao diện tối. Tự động: từ 18 giờ tới 6 giờ sáng, hoặc khi xe vào hầm. */
-    fun night(now: Long = System.currentTimeMillis()) = when (dayNight) {
+    /** Giờ đáng tin: ưu tiên giờ lấy từ mạng hoặc GPS, không tin đồng hồ máy khi nó sai. */
+    fun trueTimeMillis(): Long { val t = NetworkTime.known(); return if (t > 0) t else System.currentTimeMillis() }
+    fun night(now: Long = trueTimeMillis()) = when (dayNight) {
         DayNight.DAY -> false
         DayNight.NIGHT -> true
         DayNight.AUTO -> tunnel.inside(SystemClock.elapsedRealtime()) ||
@@ -120,7 +123,7 @@ class Core(val app: Application) {
     }
 
     private val gps = object : LocationListener {
-        override fun onLocationChanged(l: Location) { tunnel.onFix(SystemClock.elapsedRealtime(), l.speed); if (showWeather) weather.onLocation(l); nav.onLocation(l) }
+        override fun onLocationChanged(l: Location) { if (l.time > 0) NetworkTime.feed(l.time); tunnel.onFix(SystemClock.elapsedRealtime(), l.speed); if (showWeather) weather.onLocation(l); nav.onLocation(l) }
         @Deprecated("Deprecated in Java") override fun onStatusChanged(p: String?, s: Int, e: Bundle?) {}
         override fun onProviderEnabled(p: String) {}
         override fun onProviderDisabled(p: String) = tunnel.restart()

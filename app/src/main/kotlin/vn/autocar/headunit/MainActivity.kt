@@ -37,6 +37,7 @@ import android.widget.ListView
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.SeekBar
+import android.widget.RadioGroup
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
@@ -253,7 +254,7 @@ class MainActivity : Activity(), EmbedPlayer.Host {
     private val date = SimpleDateFormat("EEEE, d/M", vi)
     private val tick = object : Runnable {
         override fun run() {
-            val now = Date()
+            val now = Date(car.trueTimeMillis())
             text(R.id.clock, clock.format(now))
             text(R.id.date, date.format(now).replaceFirstChar { it.uppercase() })
             speed(); progress()
@@ -303,7 +304,7 @@ class MainActivity : Activity(), EmbedPlayer.Host {
             text(R.id.weather_text, listOf(weather.sky, if (weather.rain >= 30 && !weather.wet) "Mưa ${weather.rain}%" else "").filter { it.isNotEmpty() }.joinToString("\n"))
         }
         if (step != null) {
-            text(R.id.eta_time, clock.format(Date(System.currentTimeMillis() + (step.remainingSec * 1000).toLong())))
+            text(R.id.eta_time, clock.format(Date(car.trueTimeMillis() + (step.remainingSec * 1000).toLong())))
             text(R.id.eta_info, "${Route.formatDuration(step.remainingSec)}\n${Route.formatDistance(step.remaining)}")
         }
         // Chỉ uốn đường theo tuyến khi xe đang thật sự ở trên tuyến.
@@ -588,7 +589,10 @@ class MainActivity : Activity(), EmbedPlayer.Host {
         }
         bind(R.id.set_weather, car.showWeather) { car.showWeather = it }
         bind(R.id.set_voice, car.nav.voice) { car.nav.voice = it }
-        bind(R.id.set_google_nav, car.nav.useGoogle) { car.nav.useGoogle = it }
+        v<RadioGroup>(R.id.set_nav_app).run {
+            check(when (car.nav.navApp) { NavApp.GOOGLE -> R.id.nav_google; NavApp.NAVITEL -> R.id.nav_navitel; else -> R.id.nav_inapp })
+            setOnCheckedChangeListener { _, id -> car.nav.navApp = when (id) { R.id.nav_google -> NavApp.GOOGLE; R.id.nav_navitel -> NavApp.NAVITEL; else -> NavApp.IN_APP } }
+        }
         bind(R.id.set_boot, car.autoStart) { car.autoStart = it }
     }
 

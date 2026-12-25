@@ -125,12 +125,24 @@ class Android6Test {
     @Test fun canHandNavigationToGoogleMaps() {
         app.core.start()
         val c = Robolectric.buildActivity(MainActivity::class.java).setup(); val a = c.get()
-        app.core.nav.useGoogle = true
+        app.core.nav.navApp = NavApp.GOOGLE
         app.core.nav.select(goal); a.open(R.id.page_map); idle()
         a.findViewById<View>(R.id.trip_go).performClick()
         val sent = shadowOf(a).nextStartedActivity
         assertEquals("com.google.android.apps.maps", sent.`package`); assertEquals("google.navigation:q=21.02,105.0&mode=d", sent.dataString)
         assertNull(app.core.nav.destination)
+        c.pause().stop().destroy()
+    }
+
+    @Test fun handsNavigationToNavitelWithCoordinates() {
+        app.core.start()
+        val c = Robolectric.buildActivity(MainActivity::class.java).setup(); val a = c.get()
+        app.core.nav.navApp = NavApp.NAVITEL
+        app.core.nav.select(goal); a.open(R.id.page_map); idle()
+        a.findViewById<View>(R.id.trip_go).performClick()
+        val sent = shadowOf(a).nextStartedActivity
+        assertEquals("com.navitel", sent.`package`); assertEquals("google.navigation:ll=21.02,105.0", sent.dataString)
+        assertNull("mở app ngoài rồi thì thôi dẫn trong app", app.core.nav.destination)
         c.pause().stop().destroy()
     }
 

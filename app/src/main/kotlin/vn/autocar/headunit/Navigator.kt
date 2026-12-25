@@ -11,6 +11,9 @@ import java.util.Locale
 import java.util.concurrent.Executors
 import kotlin.math.abs
 
+/** Nơi xử lý dẫn đường. [pkg]: gói Android của app ngoài, rỗng nếu dùng bản đồ trong app. */
+enum class NavApp(val pkg: String) { IN_APP(""), GOOGLE("com.google.android.apps.maps"), NAVITEL("com.navitel") }
+
 /** Điểm đến, tuyến đường và hướng dẫn. Chỉ dùng trên luồng chính; mạng chạy ở luồng nền. */
 class Navigator(private val context: Context, private val main: Handler, private val maps: MapSource, private val changed: () -> Unit) {
     private val io = Executors.newSingleThreadExecutor()
@@ -25,8 +28,20 @@ class Navigator(private val context: Context, private val main: Handler, private
     var message: String? = null; private set
     var voice: Boolean get() = prefs.getBoolean("voice", true); set(v) = prefs.edit().putBoolean("voice", v).apply()
 
-    /** Dẫn đường bằng Google Maps thay cho bản đồ trong app. */
-    var useGoogle: Boolean get() = prefs.getBoolean("google", false); set(v) = prefs.edit().putBoolean("google", v).apply()
+    /** App dùng để dẫn đường khi bấm Dẫn đường. */
+    var navApp: NavApp
+        get() = NavApp.values().getOrElse(prefs.getInt("nav_app", -1)) { defaultNavApp }
+        set(v) = prefs.edit().putInt("nav_app", v.ordinal).apply()
+    /** Chưa chọn: cài Navitel thì mặc định Navitel (bản đồ Việt Nam ngoại tuyến), giữ lựa chọn Google Maps cũ nếu có. */
+    private val defaultNavApp: NavApp get() = when {
+        prefs.getBoolean("google", false) -> NavApp.GOOGLE
+        installed(NavApp.NAVITEL.pkg) -> NavApp.NAVITEL
+        else -> NavApp.IN_APP
+    }
+    /** Dẫn đường bằng app ngoài (Google Maps hoặc Navitel) thay cho bản đồ trong app. */
+    val external: Boolean get() = navApp != NavApp.IN_APP
+    val useGoogle: Boolean get() = navApp == NavApp.GOOGLE
+    private fun installed(pkg: String) = try { context.packageManager.getPackageInfo(pkg, 0); true } catch (e: android.content.pm.PackageManager.NameNotFoundException) { false }
     /** Xe đã rời tuyến và chưa có tuyến mới: chỉ dẫn cũ không còn đúng. */
     var lost = false; private set
 

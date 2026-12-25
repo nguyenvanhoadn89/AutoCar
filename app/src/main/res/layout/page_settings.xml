@@ -45,7 +45,13 @@
             <Switch android:id="@+id/set_eq" style="@style/Check" android:text="Chỉnh EQ cả nhạc Bluetooth (tắt nếu nhạc bị ù)" />
             <Switch android:id="@+id/set_bars" style="@style/Check" android:text="Cột nhạc nhảy theo tiếng thật khi nghe Bluetooth" />
             <TextView style="@style/T.Dim" android:maxLines="3" android:text="Khi tắt, cột nhạc Bluetooth chỉ nhảy mô phỏng. Hãy tắt nếu nhạc điện thoại bị ù hoặc tự dừng. Nhạc trong ổ đĩa luôn nhảy theo tiếng thật." />
-            <Switch android:id="@+id/set_google_nav" style="@style/Check" android:text="Dẫn đường bằng Google Maps" />
+            <TextView style="@style/T" android:textSize="16sp" android:layout_marginTop="10dp" android:text="Ứng dụng dẫn đường" />
+            <RadioGroup android:id="@+id/set_nav_app" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal">
+                <RadioButton android:id="@+id/nav_inapp" android:layout_width="wrap_content" android:layout_height="48dp" android:textColor="@color/text" android:textSize="16sp" android:layout_marginRight="16dp" android:text="OpenStreetMap" />
+                <RadioButton android:id="@+id/nav_google" android:layout_width="wrap_content" android:layout_height="48dp" android:textColor="@color/text" android:textSize="16sp" android:layout_marginRight="16dp" android:text="Google Maps" />
+                <RadioButton android:id="@+id/nav_navitel" android:layout_width="wrap_content" android:layout_height="48dp" android:textColor="@color/text" android:textSize="16sp" android:text="Navitel" />
+            </RadioGroup>
+            <TextView style="@style/T.Dim" android:maxLines="3" android:text="Navitel chạy ngoại tuyến, có bản đồ Việt Nam và tự cảnh báo tốc độ. Chọn Navitel hoặc Google Maps thì bấm Dẫn đường sẽ mở app đó kèm điểm đến." />
             <Switch android:id="@+id/set_voice" style="@style/Check" android:text="Đọc chỉ dẫn đường" />
             <Switch android:id="@+id/set_weather" style="@style/Check" android:text="Hiện thời tiết ở Trang chính" />
             <TextView style="@style/T.Dim" android:maxLines="2" android:text="Dữ liệu của Open-Meteo.com. App chỉ gửi vị trí làm tròn khoảng 10 km." />

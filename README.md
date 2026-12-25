@@ -24,7 +24,8 @@ App tự báo khi có bản mới, hoặc bấm **Cài đặt > Kiểm tra cập
 - **Đi tiếp chuyến dở**: tắt máy khi đang dẫn đường, nổ máy lại thì Trang chính hỏi có đi tiếp không
 - **Nhạc nhỏ lại khi đọc chỉ đường** (YouTube và nhạc trong ổ đĩa; nhạc Bluetooth giữ nguyên)
 - **Thời tiết** ở Trang chính: nhiệt độ, trời và khả năng mưa vài giờ tới; tắt được trong Cài đặt
-- **Google Maps**: nút Maps ở Trang chính mở app Google Maps đã cài trên xe, kèm điểm đến nếu đã chọn; hoặc bật "Dẫn đường bằng Google Maps" trong Cài đặt để luôn dùng
+- **Chọn ứng dụng dẫn đường** trong Cài đặt: **OpenStreetMap** (bản đồ trong app), **Navitel** (ngoại tuyến, bản đồ Việt Nam, tự cảnh báo tốc độ) hoặc **Google Maps**. Chọn Navitel hay Google Maps thì bấm Dẫn đường sẽ mở app đó kèm điểm đến
+- **Google Maps**: nút Maps ở Trang chính luôn mở app Google Maps đã cài trên xe, kèm điểm đến nếu đã chọn
 - **Nhạc từ điện thoại**: phát, dừng, chuyển bài, dùng được phím trên vô lăng; hiện tên bài nếu firmware của xe hỗ trợ
 - **Nhạc trong ổ đĩa**: bộ nhớ trong, thẻ nhớ và ổ USB, xếp theo từng thư mục
 - **EQ dùng chung** cho YouTube, ổ đĩa và nhạc điện thoại (nhạc điện thoại phải bật thêm trong Cài đặt, vì có đầu xe bị ù): 10 băng tần, 12 mẫu có sẵn (Bolero, Pop, Rock, EDM...), bass,
