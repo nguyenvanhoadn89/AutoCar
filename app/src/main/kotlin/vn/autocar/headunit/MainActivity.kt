@@ -16,6 +16,8 @@ import android.graphics.Color
 import android.graphics.Rect
 import android.net.Uri
 import android.widget.PopupMenu
+import android.app.ActivityManager
+import android.app.AlertDialog
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -50,6 +52,7 @@ import com.nhaceq.app.Diag
 import com.nhaceq.app.EmbedPlayer
 import com.nhaceq.app.NowPlaying
 import com.nhaceq.app.TrackStore
+import com.nhaceq.app.root.RootShell
 import com.nhaceq.app.PlaybackSettings
 import com.nhaceq.app.SettingsPanel
 import com.nhaceq.app.Track
@@ -625,6 +628,8 @@ class MainActivity : Activity(), EmbedPlayer.Host {
                 runOnUiThread { lines.forEach { Diag.note(it) }; renderSettings() }
             }.start()
         }
+        click(R.id.set_reset_app) { confirmResetApp() }
+        click(R.id.set_reset_device) { confirmResetDevice() }
         fun bind(id: Int, value: Boolean, set: (Boolean) -> Unit) = v<Switch>(id).run { isChecked = value; setOnCheckedChangeListener { _, on -> set(on) } }
         bind(R.id.set_mic, car.phoneMic) { car.phoneMic = it }
         bind(R.id.set_eq, car.systemEq) { car.systemEq = it; renderEq() }
@@ -669,6 +674,35 @@ class MainActivity : Activity(), EmbedPlayer.Host {
             line(car.nav.voiceReady == true, "Giọng đọc tiếng Việt", "có", "chưa có, cài bộ đọc tiếng Việt để nghe chỉ đường"),
             "Đầu xe: ${Build.MANUFACTURER} ${Build.MODEL} · ${Build.HARDWARE} · ${Build.DISPLAY} · Android ${Build.VERSION.RELEASE}",
         ).filter { it.isNotEmpty() }.plus(Diag.lines().let { if (it.isEmpty()) it else listOf("", "Nhật ký:") + it }).joinToString("\n"))
+    }
+
+    /** Xoá toàn bộ cài đặt và dữ liệu của app rồi tự khởi động lại. */
+    private fun confirmResetApp() {
+        AlertDialog.Builder(this)
+            .setTitle("Reset ứng dụng")
+            .setMessage("Xoá toàn bộ cài đặt và dữ liệu của AutoCar (biển số, dẫn đường, đăng nhập Google, EQ…) rồi khởi động lại app?")
+            .setPositiveButton("Reset") { _, _ ->
+                (getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).clearApplicationUserData()
+            }
+            .setNegativeButton("Huỷ", null)
+            .show()
+    }
+
+    /** Khởi động lại đầu xe (cần quyền root của máy). */
+    private fun confirmResetDevice() {
+        AlertDialog.Builder(this)
+            .setTitle("Khởi động lại đầu xe")
+            .setMessage("Khởi động lại toàn bộ đầu xe Android? Cần đầu xe cho quyền root.")
+            .setPositiveButton("Khởi động lại") { _, _ ->
+                toast("Đang khởi động lại…")
+                Thread {
+                    val root = RootShell.request(RootShell::execute)
+                    if (root != null) root.run("reboot")
+                    else runOnUiThread { toast("Không khởi động lại được: đầu xe không cho quyền root") }
+                }.start()
+            }
+            .setNegativeButton("Huỷ", null)
+            .show()
     }
 
     companion object {

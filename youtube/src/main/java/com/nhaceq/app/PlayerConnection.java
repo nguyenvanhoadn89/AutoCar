@@ -17,7 +17,6 @@ import androidx.media3.session.MediaController;
 import androidx.media3.session.SessionToken;
 
 import com.google.common.util.concurrent.ListenableFuture;
-import com.nhaceq.app.yt.Youtube;
 
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
@@ -47,17 +46,20 @@ final class PlayerConnection {
         @Override
         public void onPlayerError(@NonNull PlaybackException error) {
             MediaItem item = controller == null ? null : controller.getCurrentMediaItem();
-            if (item != null && Youtube.isBlocked(item.mediaId)) {
-                if (context instanceof EmbedPlayer.Host) {
-                    ((EmbedPlayer.Host) context).openEmbed();
+            if (item != null && !Track.isLocal(item.mediaId)) {
+                // Bài YouTube: Rescue còn đang tự thử lại thì chờ, chưa phải lúc dùng trình nhúng
+                if (Rescue.isRetrying(item.mediaId)) {
                     return;
                 }
-                // Chỉ tới đây khi app đang hiện trên màn hình, nên không che mất app bản đồ
-                context.startActivity(new Intent(context, EmbedActivity.class)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                return;
-            }
-            if (item != null && Rescue.isRetrying(item.mediaId)) {
+                // Bị chặn bot, hoặc phát trực tiếp đã hết cách (thường 403 googlevideo):
+                // mở trình phát chính thức của YouTube, vượt được chặn luồng
+                if (context instanceof EmbedPlayer.Host) {
+                    ((EmbedPlayer.Host) context).openEmbed();
+                } else {
+                    // Chỉ tới đây khi app đang hiện trên màn hình, nên không che mất app bản đồ
+                    context.startActivity(new Intent(context, EmbedActivity.class)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                }
                 return;
             }
             Toast.makeText(context, R.string.yt_error_playback, Toast.LENGTH_LONG).show();

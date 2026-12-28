@@ -156,4 +156,30 @@ public class EmbedTest {
                 shadowOf(host).getNextStartedActivity().getComponent().getClassName());
         connection.stop();
     }
+
+    @Test
+    public void blockedStreamFallsBackToOfficialPlayer() throws Exception {
+        // Không thêm vào BLOCKED: mô phỏng 403 luồng phát đã hết cách, Rescue không còn thử lại
+        Set<String> blocked = ReflectionHelpers.getStaticField(Youtube.class, "BLOCKED");
+        blocked.remove("a");
+        ReflectionHelpers.setStaticField(Rescue.class, "retrying", "");
+        Activity host = Robolectric.buildActivity(Activity.class).setup().get();
+        PlayerConnection connection = new PlayerConnection(host, new PlayerConnection.Callback() {
+            @Override
+            public void onConnected(androidx.media3.session.MediaController controller) {
+            }
+
+            @Override
+            public void onPlayerChanged() {
+            }
+        });
+        connection.start();
+        waitFor(() -> ReflectionHelpers.getField(connection, "controller") != null);
+        assertNull(shadowOf(host).getNextStartedActivity());
+        Player.Listener listener = ReflectionHelpers.getField(connection, "listener");
+        listener.onPlayerError(new androidx.media3.common.PlaybackException("403", null, 2004));
+        assertEquals(EmbedActivity.class.getName(),
+                shadowOf(host).getNextStartedActivity().getComponent().getClassName());
+        connection.stop();
+    }
 }

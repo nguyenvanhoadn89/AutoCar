@@ -67,6 +67,10 @@
                 <TextView android:id="@+id/set_radio_scan" style="@style/Btn" android:text="Quét radio" />
             </LinearLayout>
             <TextView android:id="@+id/set_diag" style="@style/T.Dim" android:maxLines="30" android:lineSpacingExtra="5dp" android:layout_marginTop="8dp" />
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="12dp">
+                <TextView android:id="@+id/set_reset_app" style="@style/Btn" android:text="Reset ứng dụng" android:layout_marginRight="10dp" />
+                <TextView android:id="@+id/set_reset_device" style="@style/Btn" android:text="Khởi động lại đầu xe" />
+            </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 </ScrollView>
